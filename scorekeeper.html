@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bar Darts Scorekeeper</title>
+<meta name="description" content="Two-player scorekeeper for a real dartboard. Tap where each dart landed or pick numbers, then confirm the turn.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-48.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bar Darts">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b1408">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
+<style>
+/* Opens inside the game over its wood wall (transparent), and also works as a page of its own. */
+:root{color-scheme:light;--cream:#fff3dc;--ink:#17110d;--dim:#cdb799;--sun:#ffc928;--double:#c8281e;--triple:#12814a;
+ --show:"Bowlby One","Arial Black",sans-serif;--num:"Archivo Narrow","Arial Narrow",system-ui,sans-serif;--ease:cubic-bezier(.3,1.25,.5,1);
+ --brass:linear-gradient(#ffd95c,#eab21c);--card:linear-gradient(#fff6e2,#ecdcb9)}
+*{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{height:100dvh;display:flex;flex-direction:column;color:var(--cream);font:500 15px/1.25 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.alone{background:var(--stain,none),#4a2412}
+html.alone body{padding-top:env(safe-area-inset-top)}html.alone #bottom{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
+
+/* Sliding selector: a paper tab in a slot cut into the wood */
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;border-radius:14px;background:#140b06e0;box-shadow:inset 0 2px 5px #000c,0 1px 0 #ffdcae30}
+.seg::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--n));border-radius:10px;background:var(--paper,none),var(--card);box-shadow:0 2px 3px #000a,inset 0 1px 0 #fff;transform:translateX(calc(var(--i)*100%));transition:transform .38s var(--ease)}
+.seg button{position:relative;border-radius:10px;color:var(--dim);transition:color .25s;font-weight:700}
+.seg [aria-pressed=true],.seg [aria-selected=true]{color:var(--ink)}
+#head{flex:none;display:grid;grid-template-columns:44px minmax(0,380px) 44px;justify-content:center;gap:10px;padding:10px 12px 6px}
+#back{width:44px;height:46px;border-radius:12px;background:var(--stain,none),#2b1a10;box-shadow:inset 0 1px 0 #ffdcae38,0 3px 0 #0b0603,0 5px 8px #0008;display:grid;place-items:center}
+#back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#tabs{--n:2}#tabs button{height:38px;font-size:16px}
+
+#view{flex:1;min-height:0;overflow:hidden}
+#panes{height:100%;display:grid;grid-template:100%/100% 100%;transition:transform .42s cubic-bezier(.3,.9,.3,1)}
+.pane{transition:opacity .3s;opacity:.15}.pane.on{opacity:1}
+#panes[data-tab="1"]{transform:translateX(-100%)}
+#board{width:100%;height:100%;touch-action:none;cursor:crosshair;display:block;overflow:visible}
+svg text{font:700 20px var(--num);fill:#f1efe9;text-anchor:middle;dominant-baseline:central}
+.hit{fill:var(--sun);stroke:#fff;stroke-width:2}
+.aim{fill:#fff;fill-opacity:.5;stroke:#fff;stroke-width:3}
+#overlay,#aim,#pins{pointer-events:none}
+#pins circle{fill:var(--ink);stroke:#fff;stroke-width:2}#pins text{font-size:13px;fill:#fff}
+#pins .new{transform-box:fill-box;transform-origin:center;animation:land .4s var(--ease)}
+@keyframes land{from{transform:scale(3);opacity:0}}
+
+/* Numbers tab: the board unrolled into two strips */
+#numbers{display:flex;flex-direction:column;justify-content:center;gap:12px;width:100%;max-width:760px;margin:0 auto;padding:8px 12px 6px}
+#mods,#bulls{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:0 0 54px}
+#mods button,#bulls button{border-radius:15px;font:400 19px var(--show);color:#fff;text-shadow:0 1px 1px #0008;background:var(--paper,none),linear-gradient(#fff3,#fff0 45%,#0003),var(--c);box-shadow:inset 0 1px 0 #fff6,0 4px 0 #0009,0 7px 9px #0006;transition:transform .2s var(--ease),box-shadow .2s,opacity .2s}
+#mods button{display:flex;align-items:center;justify-content:center;gap:9px}
+#mods i{font:700 16px/26px var(--num);width:34px;border-radius:8px;background:#0004}
+#mods button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink),0 0 0 6px var(--sun)}
+#mods button[aria-pressed=true] i{background:var(--sun);color:var(--ink);text-shadow:none}
+#mods.armed button[aria-pressed=false]{opacity:.5}
+#bulls button{--c:#12814a}#bulls button+button{--c:#c8281e}
+#bulls small{font:700 13px Figtree,sans-serif;margin-left:5px}
+.lane{flex:1;min-height:0;max-height:170px;display:flex;border-radius:14px;overflow:hidden;touch-action:none;box-shadow:0 0 0 3px #b9bcc2,0 0 0 5px #0b0806,0 9px 14px 3px #000a}
+.lane button{flex:1;position:relative;touch-action:none;display:grid;place-content:center;font:700 clamp(23px,6.8vw,40px)/1 var(--num);background:var(--grain,none),#e6d3a7;color:#1d1510;transition:background-color .12s,color .12s,padding .3s}
+.lane button+button{box-shadow:-1px 0 0 #cfd2d8}
+.lane button:nth-child(odd),.lane+.lane button:nth-child(even){background-color:#1d1b1a;color:#f1efe9}
+.lane+.lane button:nth-child(odd){background-color:#e6d3a7;color:#1d1510}
+.lane span{position:absolute;inset:0 0 auto;height:30%;display:grid;place-content:center;color:#fff;font-size:clamp(17px,4.8vw,23px);background:var(--grain,none),var(--c);transform:translateY(-101%);transition:transform .3s cubic-bezier(.3,.9,.3,1)}
+#numbers[data-mult="2"]{--c:var(--double)}#numbers[data-mult="3"]{--c:var(--triple)}
+#numbers:not([data-mult="1"]) .lane span{transform:none}#numbers:not([data-mult="1"]) .lane button{padding-top:22px}
+#bulls button:active,#mods button:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff6,0 1px 0 #0009}
+#numbers .press.press{background:var(--sun);color:var(--ink)}
+#numbers.locked .lane,#numbers.locked #bulls,#numbers.locked #mods,#bulls button:disabled{opacity:.45}
+
+/* This turn */
+#darts{flex:none;display:grid;grid-template-columns:repeat(3,1fr) .9fr;gap:7px;width:100%;max-width:560px;margin:0 auto;padding:8px 12px}
+.slot{height:44px;border-radius:11px;font:400 17px var(--show);background:var(--paper,none),var(--card);color:var(--ink);box-shadow:0 3px 4px #0009,inset 0 1px 0 #fff}
+.slot.d,.slot.t{color:#fff;background:var(--paper,none),linear-gradient(#fff3,#0002),var(--double);box-shadow:0 3px 4px #0009,inset 0 1px 0 #fff6}.slot.t{background:var(--paper,none),linear-gradient(#fff3,#0002),var(--triple)}
+.slot.m{background:var(--paper,none),#6d5a4a;color:#fff}
+.slot.empty{background:#140b06c4;color:var(--dim);font:700 14px Figtree,sans-serif;box-shadow:inset 0 2px 5px #000c,0 1px 0 #ffdcae30}
+.slot.pop{animation:pop .38s var(--ease)}
+.slot b{font:700 13px Figtree,sans-serif;opacity:.7;margin-left:3px}
+@keyframes pop{from{transform:translateY(-16px) scale(.7);opacity:0}}
+#total{height:44px;border-radius:11px;display:grid;align-content:center;text-align:center;font:400 19px/1.05 var(--show);background:var(--paper,none),linear-gradient(#b93328,#8d1f17);box-shadow:0 3px 4px #0009,inset 0 1px 0 #ff9d8a88}
+#total small{display:block;font:500 12px Figtree,sans-serif}
+
+/* Scoreboard */
+#bottom{flex:none;border-radius:22px 22px 0 0;display:flex;flex-direction:column;gap:9px;padding:9px 12px 12px;background:var(--stain,none),linear-gradient(#33211600,#0007),#2b1a10;box-shadow:inset 0 1px 0 #ffdcae50,inset 0 0 26px #0009,0 -6px 18px #0009}
+#bottom>*{width:100%;max-width:760px;margin:0 auto}
+#need{height:26px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-weight:700}
+#need.live{color:var(--sun)}
+#need b{font:400 14px/24px var(--show);padding:0 9px;border-radius:7px;background:var(--paper,none),var(--card);color:var(--ink);box-shadow:0 1px 2px #000a,inset 0 1px 0 #fff8;animation:pop .38s var(--ease) backwards}
+#need b.d,#need b.b{background:var(--paper,none),var(--double);color:#fff}#need b.t{background:var(--paper,none),var(--triple);color:#fff}
+#scores{--mid:58px;position:relative;display:grid;grid-template-columns:1fr var(--mid) 1fr}
+#scores::before{content:"";position:absolute;inset:0 auto 0 0;width:calc((100% - var(--mid))/2);border-radius:16px;background:var(--paper,none),var(--brass);box-shadow:0 3px 6px #0009,inset 0 1px 0 #fff9;transition:transform .5s cubic-bezier(.35,1.1,.4,1),filter .3s}
+#scores[data-on="1"]::before{transform:translateX(calc(100% + var(--mid)))}
+#scores.won::before{background:var(--paper,none),linear-gradient(#22a45f,#0e6b3c)}
+.player{position:relative;padding:6px 6px 7px;text-align:center;transition:color .35s}
+.player.on{color:var(--ink)}#scores.won .on{color:#fff}
+.player input{width:100%;font:800 16px Figtree,sans-serif;text-align:center;color:inherit;background:none;border:0;border-radius:8px;padding:1px;margin-bottom:3px;-webkit-user-select:text;user-select:text}
+.score{display:flex;justify-content:center;gap:3px;perspective:300px}
+.score span{--h:clamp(46px,7.4dvh,76px);font:400 calc(var(--h)*.68)/var(--h) var(--show);width:min(11.4vw,calc(var(--h)*.82));border-radius:7px;color:var(--ink);background:var(--paper,none),linear-gradient(#fff8ea,#f3e6c9 48%,#17110d 49% 51%,#e6d3aa 52%,#f6e9cd);box-shadow:0 3px 4px #0009,inset 0 0 0 1px #0003,inset 0 1px 0 #fff}
+.score .f{animation:flip .2s ease-out}
+@keyframes flip{0%{transform:rotateX(-90deg)}65%{transform:rotateX(16deg)}}
+.note{font-size:14px;font-weight:700;min-height:1.25em;margin-top:5px}
+.player.on .bad{color:#9c140c}
+.delta{position:absolute;right:6%;top:16%;font:400 25px var(--show);color:var(--sun);text-shadow:0 2px 3px #000;pointer-events:none;animation:rise 1.1s ease-out forwards}
+@keyframes rise{0%{opacity:0;transform:translateY(14px)}25%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+#round{align-self:center;text-align:center;font-size:13px;font-weight:700;color:var(--dim)}
+#round b{display:block;font:400 27px/1.1 var(--show);color:var(--cream)}#round b.pop{animation:pop .4s var(--ease)}
+#start{--n:4}#start button{height:34px;font:400 15px var(--show)}
+#start.ask::before{background:var(--paper,none),var(--double)}
+#start.ask .armed{color:#fff;font:700 14px Figtree,sans-serif}#start.ask [aria-pressed=true]:not(.armed){color:var(--cream)}
+#actions{display:grid;grid-template-columns:1fr 1fr 2.1fr;gap:8px}
+#actions button{height:50px;border-radius:14px;font-weight:800;font-size:16px;color:var(--ink);background:var(--paper,none),var(--card);box-shadow:inset 0 1px 0 #fff,0 4px 0 #8f7c5b,0 6px 8px #0007;transition:transform .12s,box-shadow .12s,opacity .2s}
+#actions #confirm{font-size:18px;color:#fff;text-shadow:0 1px 1px #7a100a;background:var(--paper,none),linear-gradient(#f4503f,#d42a1e);box-shadow:inset 0 1px 0 #ffb3a6aa,0 4px 0 #8a170f,0 6px 8px #0007}
+#actions button:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 #fff8,0 1px 0 #0008}
+#actions button:disabled{opacity:.45}
+
+/* Magnifier while a finger is on the board, bubble while on the numbers */
+#loupe,#bubble{position:fixed;pointer-events:none;z-index:5;text-align:center;opacity:0;transition:opacity .12s}
+#loupe.show,#bubble.show{opacity:1}
+#loupe{width:134px}
+#loupe svg{width:134px;height:134px;border-radius:50%;border:7px solid #0000;background:linear-gradient(#111,#111) padding-box,conic-gradient(from 30deg,#f6d98c,#9a6a22,#e9c063,#7d5216,#f6d98c,#a87629,#f6d98c) border-box;box-shadow:0 8px 16px #000b;display:block}
+#loupe b{display:inline-block;margin-top:-17px;position:relative;background:var(--paper,none),var(--card);color:var(--ink);border-radius:9px;padding:2px 13px;font:400 20px var(--show);box-shadow:0 2px 4px #000a}
+#bubble{width:88px;background:var(--paper,none),var(--brass);color:var(--ink);border-radius:14px;padding:9px 0 10px;font:400 30px/1 var(--show);box-shadow:0 6px 12px #000a,inset 0 1px 0 #fff9}
+@media (min-width:700px){#scores{--mid:110px}}
+@media (min-aspect-ratio:6/5){ /* sideways: board on the left, scoreboard on the right */
+ body{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(290px,390px)}
+ #head,#view,#darts{grid-column:1}#bottom{grid-area:1/2/4/3;align-self:center;border-radius:22px;margin:8px 12px 8px 0;width:auto}
+ #scores{--mid:52px}.score span{width:min(calc(var(--h)*.82),40px)}
+ #numbers{gap:9px}#mods,#bulls{flex-basis:44px}.lane button{font-size:clamp(18px,7dvh,36px)}.lane span{font-size:clamp(13px,4dvh,20px)}#numbers:not([data-mult="1"]) .lane button{padding-top:min(22px,5dvh)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.delta{display:none}}
+</style>
+</head>
+<body>
+<div id="head">
+  <button id="back" aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="seg" id="tabs" role="tablist" aria-label="How to enter darts">
+    <button role="tab" id="tab0" aria-controls="boardPane">Board</button><button role="tab" id="tab1" aria-controls="numbers">Numbers</button>
+  </div>
+</div>
+
+<div id="view"><div id="panes">
+  <div class="pane" id="boardPane" role="tabpanel" aria-labelledby="tab0">
+    <svg id="board" viewBox="-206 -204 412 412" role="img" aria-label="Dartboard. Tap where each dart landed.">
+      <defs>
+        <radialGradient id="shade"><stop offset=".8" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+        <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#8f949c"/><stop offset=".7" stop-color="#e4e7ec"/><stop offset="1" stop-color="#6d7178"/></linearGradient>
+        <radialGradient id="glare"><stop offset="0" stop-color="#fff4de" stop-opacity=".22"/><stop offset="1" stop-color="#fff4de" stop-opacity="0"/></radialGradient>
+        <pattern id="sisal" width="128" height="128" patternUnits="userSpaceOnUse"><image id="fibre" width="128" height="128"/></pattern>
+      </defs>
+      <circle cx="9" cy="15" r="222" fill="url(#shade)"/>
+      <g id="face"></g><g id="overlay"></g><g id="aim"></g><g id="pins"></g>
+    </svg>
+  </div>
+  <div class="pane" id="numbers" role="tabpanel" aria-labelledby="tab1" data-mult="1">
+    <div id="mods">
+      <button data-m="2" aria-pressed="false" style="--c:var(--double)">Double <i>×2</i></button>
+      <button data-m="3" aria-pressed="false" style="--c:var(--triple)">Triple <i>×3</i></button>
+    </div>
+    <div class="lane"></div><div class="lane"></div>
+    <div id="bulls"><button data-n="25">25 <small>outer bull</small></button><button data-n="50">50 <small>bullseye</small></button></div>
+  </div>
+</div></div>
+
+<div id="darts">
+  <button class="slot"></button><button class="slot"></button><button class="slot"></button>
+  <div id="total" aria-live="polite"></div>
+</div>
+
+<section id="bottom">
+  <div id="need" aria-live="polite"></div>
+  <div id="scores">
+    <div class="player"><input id="name0" aria-label="Player 1 name" maxlength="14"><div class="score" role="img"></div><div class="note"></div></div>
+    <div id="round">Round<b></b></div>
+    <div class="player"><input id="name1" aria-label="Player 2 name" maxlength="14"><div class="score" role="img"></div><div class="note"></div></div>
+  </div>
+  <div class="seg" id="start" role="group" aria-label="Starting score">
+    <button data-start="501">501</button><button data-start="301">301</button><button data-start="201">201</button><button data-start="101">101</button>
+  </div>
+  <div id="actions"><button id="miss">Miss</button><button id="undo">Undo</button><button id="confirm">Confirm</button></div>
+</section>
+
+<div id="loupe"><svg><use href="#face"/><use href="#overlay"/><use href="#aim"/><path id="cross" stroke="#2b6cff" stroke-width="2"/></svg><b></b></div>
+<div id="bubble"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const inside = parent !== self;
+document.documentElement.classList.toggle('alone', !inside);
+$('#back').onclick = () => inside ? parent.postMessage('scorekeeper-close', '*') : location.href = './';
+
+/* ---------- Textures, drawn once: the same paper and stained wood as the game ---------- */
+const art = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return c.toDataURL(); }, rand = Math.random;
+const speck = (g, w, h, n, a, b) => { for (let i = 0; i < n; i++) { g.fillStyle = rand() < .55 ? `rgba(60,34,10,${rand() * a})` : `rgba(255,255,255,${rand() * b})`; g.fillRect(rand() * w, rand() * h, 1 + rand() * 1.6, 1 + rand() * 1.6); } };
+const put = (name, url, w, h) => document.documentElement.style.setProperty(name, `url(${url}) 0 0/${w}px ${h}px`);
+put('--paper', art(320, 320, g => {
+  speck(g, 320, 320, 5200, .13, .2);
+  for (let i = 0; i < 150; i++) {
+    const x = rand() * 320, y = rand() * 320, a = rand() * 6.3, l = 8 + rand() * 20, b = (rand() - .5) * 10;
+    g.strokeStyle = rand() < .6 ? 'rgba(100,62,24,.13)' : 'rgba(255,255,255,.22)'; g.lineWidth = .8 + rand();
+    for (const u of [-320, 0, 320]) for (const v of [-320, 0, 320]) { g.beginPath(); g.moveTo(x + u, y + v); g.quadraticCurveTo(x + u + Math.cos(a) * l / 2 + b, y + v + Math.sin(a) * l / 2 - b, x + u + Math.cos(a) * l, y + v + Math.sin(a) * l); g.stroke(); }
+  }
+}), 160, 160);
+put('--stain', art(720, 360, g => {
+  for (let i = 0; i < 210; i++) {
+    const y = rand() * 360, k = 1 + (rand() * 3 | 0), A = 2 + rand() * 7, ph = rand() * 6.3;
+    g.strokeStyle = rand() < .68 ? `rgba(0,0,0,${.08 + rand() * .3})` : `rgba(255,190,120,${.03 + rand() * .09})`; g.lineWidth = .7 + rand() * rand() * 4;
+    for (const o of [-360, 0, 360]) { g.beginPath(); for (let x = -12; x <= 732; x += 12) g.lineTo(x, o + y + Math.sin(x / 720 * 6.2832 * k + ph) * A); g.stroke(); }
+  }
+}), 360, 180);
+const fibre = art(256, 256, g => speck(g, 256, 256, 9000, .3, .16));
+put('--grain', fibre, 128, 128);
+$('#fibre').setAttribute('href', fibre);
+
+/* ---------- Board ---------- */
+const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+// Rings and bull are much wider than on a real board so a fingertip can hit them.
+const R = { bull: 16, outer: 36, t1: 82, t2: 109, d1: 142, d2: 175 };
+const shapes = {}, centers = { 25: [0, 26], 50: [0, 0] };
+const polar = (r, deg) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)];
+
+function wedge(i, r1, r2) {
+  const p = (r, a) => polar(r, a).map(v => v.toFixed(2)).join(' '), a = i * 18 - 9, b = a + 18;
+  return `M${p(r1,a)}L${p(r2,a)}A${r2} ${r2} 0 0 1 ${p(r2,b)}L${p(r1,b)}A${r1} ${r1} 0 0 0 ${p(r1,a)}Z`;
+}
+const disc = r => `M0 ${-r}A${r} ${r} 0 1 1 0 ${r}A${r} ${r} 0 1 1 0 ${-r}Z`;
+
+{ // doubles are always red and triples always green, so they are easy to tell apart
+  let h = '<circle r="199" fill="#121110" stroke="url(#steel)" stroke-width="5"/>', nums = '';
+  const add = (id, d, fill) => { shapes[id] = d; h += `<path d="${d}" fill="${fill}" stroke="#d3d6dc" stroke-width="1.2"/>`; };
+  ORDER.forEach((n, i) => {
+    const dark = i % 2 === 0, bed = dark ? '#1f1c1a' : '#e6d3a7';
+    const ring = (id, r1, r2, fill) => { add(id + n, wedge(i, r1, r2), fill); centers[id + n] = polar((r1 + r2) / 2, i * 18); };
+    ring('i', R.outer, R.t1, bed);
+    ring('T', R.t1, R.t2, dark ? '#12814a' : '#0d6b3c');
+    ring('o', R.t2, R.d1, bed);
+    ring('D', R.d1, R.d2, dark ? '#c8281e' : '#a81f17');
+    const [x, y] = polar(187, i * 18);
+    nums += `<text x="${x}" y="${y}">${n}</text>`;
+  });
+  add('25', disc(R.outer), '#12814a');
+  add('50', disc(R.bull), '#c8281e');
+  $('#face').innerHTML = h + '<circle r="175" fill="url(#sisal)"/><circle r="177" fill="none" stroke="#c9ccd2"/>' + nums + '<ellipse cx="-45" cy="-88" rx="130" ry="70" fill="url(#glare)"/>';
+}
+
+const LABEL = { i: '', o: '', D: 'D', T: 'T' }, TIMES = { i: 1, o: 1, D: 2, T: 3 };
+function makeDart(id, x = null, y = null) {
+  if (!id) return { id: null, label: 'Miss', value: 0, x, y };
+  if (id === '50') return { id, label: 'Bull', value: 50, x, y };
+  if (id === '25') return { id, label: '25', value: 25, x, y };
+  const n = +id.slice(1);
+  return { id, label: LABEL[id[0]] + n, value: n * TIMES[id[0]], x, y };
+}
+function dartAt(x, y) {
+  const r = Math.hypot(x, y);
+  if (r > R.d2) return makeDart(null, x, y);
+  if (r <= R.outer) return makeDart(r <= R.bull ? '50' : '25', x, y);
+  const n = ORDER[Math.floor((Math.atan2(x, -y) * 180 / Math.PI + 369) % 360 / 18)];
+  return makeDart((r > R.d1 ? 'D' : r > R.t2 ? 'o' : r > R.t1 ? 'T' : 'i') + n, x, y);
+}
+
+/* ---------- Game ---------- */
+const fresh = start => ({ start, scores: [start, start], turn: 0, starter: 0, darts: [], last: [null, null], wins: [0, 0], winner: null });
+let game = fresh(501), past = [], names = ['Player 1', 'Player 2'], tab = 0, mult = 1, newDart = -1;
+
+try {
+  const s = JSON.parse(localStorage.getItem('darts-scorer'));
+  if (s && s.game) { ({ game, history: past, names } = s); tab = s.tab || 0; }
+} catch (e) {}
+function save() {
+  try { localStorage.setItem('darts-scorer', JSON.stringify({ v: 2, game, history: past, names, tab })); } catch (e) {}
+}
+
+function review() {
+  let left = game.scores[game.turn], total = 0;
+  for (const d of game.darts) {
+    left -= d.value; total += d.value;
+    if (left < 0) return { bust: true, total, left: game.scores[game.turn] };
+    if (left === 0) return { win: true, total, left };
+  }
+  return { total, left };
+}
+function canThrow() {
+  const r = review();
+  return game.winner === null && game.darts.length < 3 && !r.bust && !r.win;
+}
+function addDart(d) {
+  if (!canThrow()) return;
+  newDart = game.darts.push(d) - 1;
+  setMult(1);
+  try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+  render();
+}
+
+function confirmTurn() {
+  if (game.winner !== null) {            // next game: keep wins, other player starts
+    const starter = 1 - game.starter, wins = game.wins;
+    game = { ...fresh(game.start), starter, turn: starter, wins };
+    past = [];
+    return render();
+  }
+  if (!game.darts.length) return;
+  past.push(JSON.stringify(game));
+  const r = review(), p = game.turn;
+  game.scores[p] = r.left;
+  game.last[p] = r.bust ? 'Bust' : r.total;
+  game.darts = [];
+  if (r.win) { game.winner = p; game.wins[p]++; } else game.turn = 1 - p;
+  if (!r.bust && r.total) floatDelta(p, r.total);
+  render();
+}
+function undo() {
+  if (game.darts.length) game.darts.pop();
+  else if (past.length) game = JSON.parse(past.pop());
+  render();
+}
+
+/* ---------- What you need to win ---------- */
+// Easiest way to land on exactly zero with the darts left. Fewest darts first, then the biggest targets:
+// singles, then doubles, then the bulls, then triples. In a tie, take the bigger number first.
+const AIMS = [...ORDER].sort((a, b) => b - a)
+  .flatMap(n => [[n, '' + n, 1], [n * 2, 'D' + n, 2.4], [n * 3, 'T' + n, 3.4]])
+  .concat([[25, '25', 3], [50, 'Bull', 3.2]]).sort((a, b) => a[2] - b[2] || b[0] - a[0]);
+const outs = {};
+function finishFor(score, darts) {
+  const key = score + '/' + darts;
+  if (key in outs) return outs[key];
+  let best = null;
+  if (score > 0 && score <= darts * 60) for (let n = 1; n <= darts && !best; n++) {
+    if (n === 1) { const a = AIMS.find(q => q[0] === score); if (a) best = { cost: a[2], path: [a[1]] }; continue; }
+    for (const a of AIMS) {
+      if (a[0] >= score) continue;
+      const rest = finishFor(score - a[0], n - 1);
+      if (rest && rest.path.length === n - 1 && (!best || a[2] + rest.cost < best.cost - 1e-9)) best = { cost: a[2] + rest.cost, path: [a[1], ...rest.path] };
+    }
+  }
+  return outs[key] = best;
+}
+const slot = t => t[0] === 'T' ? 0 : t[0] === 'D' || t === 'Bull' ? 2 : 1;   // the way players call it: triples first, doubles last
+
+let needShown = '';
+function showNeed(r, over) {
+  const el = $('#need'), thrown = game.darts.length, done = thrown === 3;
+  const f = !over && !r.bust && !r.win && finishFor(r.left, done ? 3 : 3 - thrown);
+  const html = f ? (done ? 'Next turn, to win' : 'To win') + [...f.path].sort((a, b) => slot(a) - slot(b)).map((t, i) =>
+      ` <b class="${t[0] === 'T' ? 't' : t[0] === 'D' ? 'd' : t === 'Bull' ? 'b' : ''}" style="animation-delay:${i * 60}ms">${t}</b>`).join('')
+    : over ? 'Game over' : r.win ? 'Confirm to win the game' : r.bust ? 'Confirm to end your turn' : done ? 'No finish next turn yet' : 'No finish this turn';
+  if (html === needShown) return;
+  needShown = html; el.innerHTML = html; el.classList.toggle('live', !!f);
+}
+
+/* ---------- Motion ---------- */
+const rolls = [0, 0], goals = [null, null], cards = ['', ''];
+function flips(p, el, v) {               // redraw only the cards that changed, so just those flip
+  const t = String(v).padStart(3, '0'), was = cards[p];
+  if (el.children.length !== 3) el.innerHTML = '<span></span><span></span><span></span>';
+  [...t].forEach((c, i) => { const s = el.children[i]; if (was[i] === c) return; s.textContent = c; if (was) { s.classList.remove('f'); void s.offsetWidth; s.classList.add('f'); } });
+  cards[p] = t;
+}
+function roll(p, el) {                   // flip the score down to its new value
+  const to = game.scores[p];
+  if (goals[p] === to) return;
+  const from = goals[p] === null ? to : +cards[p], steps = calm.matches || from === to ? 1 : 5;
+  goals[p] = to; clearInterval(rolls[p]);
+  el.setAttribute('aria-label', to);
+  let k = 0;
+  const next = () => { k++; flips(p, el, Math.round(from + (to - from) * (1 - (1 - k / steps) ** 2))); if (k >= steps) clearInterval(rolls[p]); };
+  if (steps > 1) rolls[p] = setInterval(next, 130);
+  next();
+}
+function floatDelta(p, n) {
+  const el = document.createElement('div');
+  el.className = 'delta'; el.textContent = '−' + n; el.setAttribute('aria-hidden', 'true');
+  $$('.player')[p].append(el); setTimeout(() => el.remove(), 1100);
+}
+function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+
+/* ---------- Display ---------- */
+function setTab(i) {
+  tab = i;
+  $('#tabs').style.setProperty('--i', i); $('#panes').dataset.tab = i;
+  $$('#tabs button').forEach((b, k) => { b.setAttribute('aria-selected', k === i); b.tabIndex = k === i ? 0 : -1; });
+  $$('.pane').forEach((p, k) => { p.classList.toggle('on', k === i); p.inert = k !== i; });
+  save();
+}
+function setMult(m) {
+  if (m > 1) $$('.lane span').forEach(s => s.textContent = s.parentNode.dataset.n * m);
+  mult = m; $('#numbers').dataset.mult = m;
+  $('#mods').classList.toggle('armed', m > 1);
+  $$('#mods button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m));
+  $('#bulls button').disabled = m === 3;      // there is no triple bull
+  $('#bulls button + button').disabled = m === 3;
+}
+
+let armed = null, timer;
+const starts = $$('#start button');
+function render() {
+  const r = review(), over = game.winner !== null, open = canThrow(), n = game.darts.length;
+  $('#overlay').innerHTML = game.darts.filter(d => d.id).map(d => `<path class="hit" d="${shapes[d.id]}"/>`).join('');
+  $('#pins').innerHTML = game.darts.map((d, i) => {
+    let { x, y } = d;
+    if (x == null) { if (!d.id) return ''; [x, y] = centers[d.id]; x += (i - 1) * 8; }
+    return `<g class="${i === newDart ? 'new' : ''}"><circle cx="${x}" cy="${y}" r="9"/><text x="${x}" y="${y}">${i + 1}</text></g>`;
+  }).join('');
+
+  $$('.slot').forEach((el, i) => {
+    const d = game.darts[i], k = d && (!d.id ? 'm' : d.id[0] === 'D' ? 'd' : d.id[0] === 'T' ? 't' : '');
+    el.className = 'slot ' + (d ? k : 'empty');
+    el.disabled = !d;
+    el.innerHTML = d ? `${d.label} <b>✕</b>` : `Dart ${i + 1}`;
+    el.setAttribute('aria-label', d ? `Remove dart ${i + 1}, ${d.label}` : `Dart ${i + 1} not thrown`);
+    if (i === newDart) pop(el);
+  });
+  newDart = -1;
+  $('#total').innerHTML = `<small>This turn</small>${r.bust ? 'Bust' : r.total}`;
+  $('#numbers').classList.toggle('locked', !open);
+
+  showNeed(r, over);
+  const on = over ? game.winner : game.turn;
+  $('#scores').dataset.on = on; $('#scores').classList.toggle('won', over);
+  $$('.player').forEach((el, p) => {
+    const me = p === on, note = el.querySelector('.note'), input = el.querySelector('input');
+    el.classList.toggle('on', me);
+    if (document.activeElement !== input) input.value = names[p];
+    roll(p, el.querySelector('.score'));
+    note.className = 'note';
+    const wins = game.wins[p] ? `Wins ${game.wins[p]}` : '';
+    if (over && me) note.textContent = `Winner! ${wins}`;
+    else if (me && r.bust) { note.textContent = 'Bust, score stays'; note.classList.add('bad'); }
+    else if (me && r.win) note.textContent = 'That wins it!';
+    else if (me && n) note.textContent = `Leaves ${r.left}`;
+    else note.textContent = [game.last[p] !== null ? `Last ${game.last[p]}` : '', wins].filter(Boolean).join(' · ') || (me ? 'To throw' : '');
+  });
+
+  // A round is one turn each.
+  const round = Math.floor((past.length - (over ? 1 : 0)) / 2) + 1, rb = $('#round b');
+  if (rb.textContent !== '' + round) { const had = rb.textContent; rb.textContent = round; if (had) pop(rb); }
+
+  if (!armed) showStart();
+  $('#miss').disabled = !open;
+  $('#undo').disabled = !n && !past.length;
+  $('#confirm').disabled = !over && !n;
+  $('#confirm').textContent = over ? 'New game' : r.bust ? 'Confirm bust' : r.win ? 'Confirm win'
+    : n ? `Confirm ${n} dart${n > 1 ? 's' : ''}` : 'Confirm';
+  save();
+}
+
+/* ---------- Board input ---------- */
+const board = $('#board'), loupe = $('#loupe');
+let active = null;
+
+function locate(e) {
+  const b = board.getBoundingClientRect(), k = 412 / Math.min(b.width, b.height);
+  return dartAt((e.clientX - b.left - b.width / 2) * k, (e.clientY - b.top - b.height / 2) * k + 2);
+}
+function drawAim(d) { $('#aim').innerHTML = d && d.id && canThrow() ? `<path class="aim" d="${shapes[d.id]}"/>` : ''; }
+function showLoupe(e, d) {
+  if (e.pointerType === 'mouse' || !canThrow()) return;
+  const { x, y } = d, z = 32, w = 134;
+  loupe.classList.add('show');
+  loupe.querySelector('svg').setAttribute('viewBox', `${x - z} ${y - z} ${2 * z} ${2 * z}`);
+  $('#cross').setAttribute('d', `M${x - 5} ${y}h10M${x} ${y - 5}v10`);
+  loupe.querySelector('b').textContent = d.label;
+  let left = e.clientX - w / 2, top = e.clientY - 202;
+  if (top < 4) { top = 4; left = e.clientX > innerWidth / 2 ? e.clientX - w - 44 : e.clientX + 44; }
+  loupe.style.left = Math.max(4, Math.min(innerWidth - w - 4, left)) + 'px';
+  loupe.style.top = top + 'px';
+}
+function endAim() { active = null; drawAim(null); loupe.classList.remove('show'); }
+
+board.addEventListener('pointerdown', e => {
+  if (active !== null || e.button) return;
+  e.preventDefault();
+  if (document.activeElement) document.activeElement.blur();
+  active = e.pointerId; try { board.setPointerCapture(e.pointerId); } catch (_) {}
+  const d = locate(e); drawAim(d); showLoupe(e, d);
+});
+board.addEventListener('pointermove', e => {
+  if (active === null ? e.pointerType !== 'mouse' : e.pointerId !== active) return;
+  const d = locate(e); drawAim(d);
+  if (active !== null) showLoupe(e, d);
+});
+board.addEventListener('pointerup', e => { if (e.pointerId === active) { const d = locate(e); endAim(); addDart(d); } });
+board.addEventListener('pointercancel', endAim);
+board.addEventListener('pointerleave', () => { if (active === null) drawAim(null); });
+
+/* ---------- Numbers input ---------- */
+const lanes = $$('.lane'), bubble = $('#bubble');
+lanes.forEach((lane, k) => {
+  lane.innerHTML = Array.from({ length: 10 }, (_, i) => { const n = k * 10 + i + 1; return `<button data-n="${n}">${n}<span aria-hidden="true"></span></button>`; }).join('');
+});
+const throwNumber = n => addDart(makeDart('oDT'[mult - 1] + n));
+let finger = null, pressed = null;
+
+function press(e) {                       // slide along a strip to change your pick before letting go
+  const el = document.elementFromPoint(e.clientX, e.clientY), cell = el && el.closest('.lane button');
+  if (pressed && pressed !== cell) pressed.classList.remove('press');
+  pressed = cell;
+  bubble.classList.toggle('show', !!cell);
+  if (!cell) return;
+  cell.classList.add('press');
+  const b = cell.getBoundingClientRect();
+  bubble.textContent = makeDart('oDT'[mult - 1] + cell.dataset.n).label;
+  bubble.style.left = Math.max(4, Math.min(innerWidth - 92, b.left + b.width / 2 - 44)) + 'px';
+  bubble.style.top = Math.max(4, b.top - 62) + 'px';
+}
+function release() { if (pressed) pressed.classList.remove('press'); pressed = null; finger = null; bubble.classList.remove('show'); }
+lanes.forEach(lane => {
+  lane.addEventListener('pointerdown', e => {
+    if (finger !== null || e.button || !canThrow()) return;
+    finger = e.pointerId; try { lane.setPointerCapture(e.pointerId); } catch (_) {} press(e);
+  });
+  lane.addEventListener('pointermove', e => { if (e.pointerId === finger) press(e); });
+  lane.addEventListener('pointerup', e => {
+    if (e.pointerId !== finger) return;
+    press(e); const n = pressed && pressed.dataset.n; release(); if (n) throwNumber(n);
+  });
+  lane.addEventListener('pointercancel', release);
+  lane.addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail === 0) throwNumber(b.dataset.n); });  // keyboard
+});
+$$('#mods button').forEach(b => b.onclick = () => { if (canThrow()) setMult(mult === +b.dataset.m ? 1 : +b.dataset.m); });
+$$('#bulls button').forEach(b => b.onclick = () => addDart(makeDart(mult === 2 ? '50' : b.dataset.n)));
+
+/* ---------- Buttons ---------- */
+$$('#tabs button').forEach((b, i) => {
+  b.onclick = () => setTab(i);
+  b.onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { setTab(1 - i); $$('#tabs button')[1 - i].focus(); } };
+});
+$$('.slot').forEach((el, i) => el.onclick = () => { game.darts.splice(i, 1); render(); });
+$('#miss').onclick = () => addDart(makeDart(null));
+$('#undo').onclick = undo;
+$('#confirm').onclick = confirmTurn;
+$$('.player input').forEach((el, p) => {
+  el.oninput = () => { names[p] = el.value; save(); };
+  el.onblur = () => { names[p] = el.value.trim() || `Player ${p + 1}`; render(); };
+  el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+});
+
+function showStart() {
+  const pick = armed || starts.find(b => +b.dataset.start === game.start) || starts[0];
+  $('#start').classList.toggle('ask', !!armed);
+  $('#start').style.setProperty('--i', starts.indexOf(pick));
+  starts.forEach(b => {
+    b.classList.toggle('armed', b === armed);
+    b.textContent = b === armed ? 'Restart?' : b.dataset.start;
+    b.setAttribute('aria-pressed', +b.dataset.start === game.start);
+  });
+}
+starts.forEach(b => b.onclick = () => {
+  // A game in progress needs a second tap, so a stray touch cannot wipe the scores.
+  const busy = past.length || game.darts.length || game.wins[0] || game.wins[1];
+  clearTimeout(timer);
+  if (busy && armed !== b) {
+    armed = b; timer = setTimeout(() => { armed = null; showStart(); }, 3000);
+    return showStart();
+  }
+  armed = null; game = fresh(+b.dataset.start); past = []; render();
+});
+
+setMult(1); setTab(tab); render();
+}
+</script>
+</body>
+</html>

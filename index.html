@@ -3,6 +3,14 @@
 <title>Bar Darts</title>
 <meta name="description" content="A 3D darts game played with timing instead of swiping. The player steers a circle that slides like it is on ice with a thumb joystick, beats a shot clock, then stops a fast needle on a green spot that moves every throw. Has countdown games from 101 to 501, an eight-round high score game, three difficulty levels, a dart customizer for tip, shaft and fletching, and live two-player matches joined with a room code. Classic pub look with a lifelike board on a dark wood wall. Also known as a dartboard game, pub darts or power bar game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-48.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bar Darts">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b1408">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
 :root{color-scheme:light;--wall:#3b1d0e;--cream:#fff3dc;--ink:#17110d;--red:#f0382b;--sun:#ffc928;--go:#18b45b;--show:"Bowlby One","Arial Black",sans-serif}
@@ -118,6 +126,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
   <button class="big red" id="resume" hidden><span>Resume game</span><span id="rtag"></span></button>
   <button class="big red" id="single"><span>Single player</span></button>
   <button class="big plain" id="multi"><span>Multiplayer</span><span class="tag">Play a friend</span></button>
+  <button class="big plain" id="keep"><span>Scorekeeper</span><span class="tag">For a real board</span></button>
   <button class="big plain" id="mydart"><span>Customize dart</span><canvas id="mini" width="88" height="88" aria-hidden="true"></canvas></button>
  </div>
  <div class="card" id="custom" hidden>
@@ -202,7 +211,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 #knob{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px;border-radius:50%;background:var(--paper,none),radial-gradient(circle at 36% 26%,#ff9c8c,#ee3a2c 45%,#a81a10);box-shadow:inset 0 -5px 10px #7a100a99,inset 0 3px 5px #fff6,0 7px 12px #000b;pointer-events:none}
 #play.aiming #stick{display:block}#play.aiming #hold,#play.aiming #bar{display:none}#play.aiming #stage{grid-template-columns:minmax(0,1fr) 134px}
 #lcode{color:#3a1c0c}
+#menu .big{min-height:54px}
+#keeper{position:fixed;inset:0;z-index:9;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);animation:keeper .35s cubic-bezier(.3,.9,.3,1)}
+#keeper iframe{width:100%;height:100%;border:0;display:block;background:none;color-scheme:light}
+@keyframes keeper{from{transform:translateY(40px);opacity:0}}
 </style>
+<div id="keeper" hidden></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script>
@@ -490,7 +504,7 @@ function tell(){ // share my state
 /* Phone to phone. The host registers the room code with the free PeerJS matchmaking server,
    the guest looks it up, then the two phones talk directly over WebRTC. */
 let closers=[],lastWhy='starting',lock=null;
-const awake=()=>navigator.wakeLock?.request('screen').then(l=>{if(R)lock=l;else l.release()}).catch(()=>{}); // a sleeping phone drops the match
+const awake=()=>navigator.wakeLock?.request('screen').then(l=>{if(R||state==='score')lock=l;else l.release()}).catch(()=>{}); // a sleeping phone drops the match
 async function openRoom(note){
   const m=M,host=m.seat==='host',room=()=>'bar-darts-v2-'+m.code.toLowerCase(),lines=new Map();
   let live=true,peer=null,cur={},again=0,dialing=0,up,down;lastWhy='starting';
@@ -733,7 +747,7 @@ function step(now){
   zone.visible=!!aim&&aim.on&&(state==='aim'||state==='power');if(zone.visible)zone.position.set(aim.x,aim.y,.03);
   else if(state==='watch'&&O?.aim&&same()){zone.visible=true;zone.position.lerp(v3.set(O.aim.x,O.aim.y,.03),1-Math.exp(-dt*16))}
   // held dart pulls back with the charge
-  const show3=state==='custom',idle=state==='watch'&&!!G?.mp;held.visible=show3||idle||state==='aim'||state==='power';boardSet.forEach(o=>o.visible=!show3);
+  const show3=state==='custom'||state==='score',idle=state==='watch'&&!!G?.mp;held.visible=state==='custom'||idle||state==='aim'||state==='power';boardSet.forEach(o=>o.visible=!show3);
   if(show3||idle){ // side on, slowly turning, solid: this is the preview
     see(mineD,1);mineD.position.z=-.78;mineD.body.rotation.z=calm?.4:s*.9;held.position.copy(show3?midP:lowP);held.rotation.set(.16,-Math.PI/2+.35+(calm?0:Math.sin(s*.7)*.22),0)}
   else if(held.visible){see(mineD,.55);mineD.position.z=0;mineD.body.rotation.z=0;const j=calm?0:p*p*.02;held.position.copy(holdP);held.position.z+=p*.55+Math.sin(s*2)*.03;held.position.x+=Math.sin(s*71)*j;held.position.y+=Math.cos(s*83)*j-p*.1;
@@ -757,7 +771,8 @@ function step(now){
   ren.render(scene,cam);
 }
 const hitX=k=>(flying?flying.b.x:hitP.x)*k,hitY=k=>(flying?flying.b.y:hitP.y)*k;
-(function loop(n){requestAnimationFrame(loop);step(n||performance.now())})();
+addEventListener('resize',()=>wallAt=performance.now());
+(function loop(n){requestAnimationFrame(loop);if(state==='score'&&performance.now()-wallAt>1500)return;step(n||performance.now())})();
 document.fonts?.load('700 40px "Archivo Narrow"').then(()=>boardT.redraw()).catch(()=>{});
 
 /* ---------- buttons ---------- */
@@ -767,6 +782,17 @@ tap('resume',()=>G.mp?rejoin():play());
 tap('mydart',()=>{state='custom';$('custom').insertBefore($('cust'),$('custom').lastElementChild);$('cust').hidden=false;$('cstat').hidden=true;show('custom');workshop()});
 tap('cdone',menu);
 tap('cmix',()=>{const q=n=>Math.floor(Math.random()*n),a=q(COLORS.length);wear({t:q(COLORS.length),s:q(COLORS.length),f:q(SHAPES.length),p:1+q(PATS.length-1),a,b:(a+1+q(COLORS.length-1))%COLORS.length})});
+/* The scorekeeper is its own page, shown over the wood wall. #scorekeeper opens it, so the phone's back button closes it. */
+let wallAt=0;
+function keeper(on){
+  if(on===(state==='score'))return;
+  $('keeper').hidden=!on;$('hud').style.visibility=on?'hidden':'';$('hud').inert=on;$('c').style.pointerEvents=on?'none':'';
+  if(on){if(!$('keeper').firstChild){const f=document.createElement('iframe');f.title='Scorekeeper';f.src='scorekeeper.html';$('keeper').append(f)}state='score';aim=null;wallAt=performance.now();awake()}
+  else{$('keeper').firstChild?.blur();lock?.release().catch(()=>{});lock=null;menu()}}
+document.addEventListener('visibilitychange',()=>{if(state==='score'&&!document.hidden){wallAt=performance.now();awake()}});
+const route=()=>{const on=location.hash==='#scorekeeper';if(on?state==='menu':state==='score')keeper(on)};
+tap('keep',()=>{location.hash='scorekeeper';route()}); // open at once, without waiting for the hash event
+addEventListener('message',e=>{if(e.data==='scorekeeper-close'&&e.source===$('keeper').firstChild?.contentWindow){history.replaceState(null,'',location.pathname);route()}});
 const mpScreen=()=>{show('mp');$('nick').value=store.nick;$('mperr').textContent=''};
 const makeScreen=()=>{nick();show('make');$('mkerr').textContent='';segs('starts2',STARTS,'start',makeScreen);segs('speeds2',SPEEDS,'speed',makeScreen)};
 tap('multi',mpScreen);tap('mpback',()=>{if(!G?.mp){closeRoom();M=null}menu()});tap('create',makeScreen);tap('mkback',()=>{if(!G){closeRoom();M=null}mpScreen()});tap('open',host);tap('join',guest);tap('copy',invite);
@@ -774,12 +800,12 @@ tap('lback',()=>{closeRoom();M=null;menu()});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')guest()});
 tap('home',()=>{if(flying||state==='land'||state==='fly')return;held.visible=false;if(G.mp)leaveMatch();else menu()});
 tap('mute',()=>{store.mute=!store.mute;save();board()});
-addEventListener('hashchange',()=>{if(state==='menu'&&fromLink())mpScreen()});
+addEventListener('hashchange',()=>{route();if(state==='menu'&&fromLink())mpScreen()});
 
 const boot=()=>{
   try{const o=JSON.parse(localStorage.getItem('bar-darts-mp')||'null');if(o&&o.M?.opp&&o.G?.mp&&!o.G.done&&Date.now()-o.t<2e7){M=o.M;G=o.G}}catch(e){}
   menu();if(fromLink()&&!G)mpScreen()};
-fit();boot();
+fit();boot();route();
 }
 </script>
 </body></html>
