@@ -171,15 +171,51 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 </section>
 </div>
 
+<style>
+/* Materials: paper cards, a stained wood scoreboard, enamel buttons and brass. The grain tiles are drawn by the script. */
+#sb{background:var(--stain,none),linear-gradient(#33211600,#0007),#2b1a10;box-shadow:inset 0 1px 0 #ffdcae38,inset 0 0 0 2px #0005,inset 0 0 26px #0009,0 5px 0 #0b0603,0 12px 22px #0008}
+.ic,#slots div{background:linear-gradient(#0006,#0002)!important;box-shadow:inset 0 2px 4px #000a,0 1px 0 #ffdcae26}
+.ic:active{background:#0008!important}
+#slots .on{box-shadow:inset 0 0 0 2px var(--sun),inset 0 2px 6px #000a}
+#slots .hit{background:var(--paper,none),linear-gradient(#fff6e2,#ecdcb9)!important;box-shadow:0 2px 3px #0009,inset 0 1px 0 #fff}
+#slots .sum{background:var(--paper,none),linear-gradient(#b93328,#8d1f17)!important;box-shadow:0 2px 3px #0009,inset 0 1px 0 #ff9d8a88}
+.flip span{background:var(--paper,none),linear-gradient(#fff8ea,#f3e6c9 48%,#17110d 49% 51%,#e6d3aa 52%,#f6e9cd);box-shadow:0 3px 4px #000a,inset 0 0 0 1px #0002,inset 0 1px 0 #fff}
+#hist{min-height:24px;line-height:24px}#hist.win{font-weight:700;color:var(--sun)}
+#hist b{display:inline-block;font:400 14px/22px var(--show);color:var(--ink);background:var(--paper,none),linear-gradient(#ffd95c,#eab21c);border-radius:6px;padding:0 8px;margin-left:6px;box-shadow:0 1px 2px #0009,inset 0 1px 0 #fff8}
+.card{background:var(--paper,none),radial-gradient(120% 120% at 50% 40%,#fff5e0 55%,#ecd6a8);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px #8a5a2433,inset 0 0 22px #b07a3426,0 5px 0 #1a0e07,0 12px 22px #0008}
+.red{background:var(--paper,none),linear-gradient(#f4503f,#d42a1e);box-shadow:inset 0 1px 0 #ffb3a6aa,0 4px 0 #8a170f,0 6px 8px #0004;text-shadow:0 1px 1px #7a100a}
+.red:active{box-shadow:inset 0 1px 0 #ffb3a6aa,0 1px 0 #8a170f}
+.plain{background:var(--paper,none),linear-gradient(#fffdf6,#f3e6cb);box-shadow:inset 0 0 0 2px #3a2517,inset 0 3px 0 #fff,0 3px 0 #0003}
+.seg button,#steps span{background:var(--paper,none),linear-gradient(#eddfc2,#dfcba1);box-shadow:inset 0 1px 0 #fff9,0 1px 2px #0003}
+.seg [aria-pressed=true],#steps .ok{background:var(--stain,none),#2b1a10;box-shadow:inset 0 1px 0 #ffdcae40,inset 0 0 8px #0008}
+#steps .now{background:var(--paper,none),linear-gradient(#ffd95c,#eab21c)}
+.card input{background:var(--paper,none),#fffaf0;box-shadow:inset 0 2px 5px #0003}
+.track{background:linear-gradient(90deg,#0d0805,#2a1b12);box-shadow:0 0 0 2px #b98a3e,0 2px 5px 2px #0005}
+#fill{background:var(--paper,none),linear-gradient(90deg,#ffdc62,#e9ac12)}
+.track.acc::after{content:"";position:absolute;inset:0;border-radius:9px;background:var(--paper,none),linear-gradient(#fff6,#fff0 42%,#0003);pointer-events:none}.nd{z-index:1}
+#hold{border:6px solid #0000;background:var(--paper,none) padding-box,radial-gradient(circle at 38% 26%,#ff9484,#ee3a2c 48%,#b81f14) padding-box,conic-gradient(from 30deg,#f6d98c,#9a6a22,#e9c063,#7d5216,#f6d98c,#a87629,#f6d98c) border-box;box-shadow:inset 0 -6px 12px #7a100a88,inset 0 3px 6px #fff5,0 8px 0 #5c3c10,0 12px 12px #0007;text-shadow:0 2px 2px #7a100a}
+#hold.down{box-shadow:inset 0 4px 14px #7a100acc,0 1px 0 #5c3c10,0 2px 4px #0007}
+#copts button{box-shadow:inset 0 0 0 1px #0004,inset 0 2px 1px #fff7,inset 0 -3px 4px #0003,0 1px 2px #0004}
+#lcode{color:#3a1c0c}
+</style>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* ---------- grain tiles for the panels: they repeat with no visible seam ---------- */
+{const tile=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return`url(${c.toDataURL()}) 0 0/${w/2}px ${h/2}px`},rand=Math.random;
+const paper=tile(320,320,(g,w,h)=>{
+  for(let i=0;i<5200;i++){g.fillStyle=rand()<.55?`rgba(90,55,20,${rand()*.13})`:`rgba(255,255,255,${rand()*.2})`;g.fillRect(rand()*w,rand()*h,1+rand()*1.6,1+rand()*1.6)}
+  for(let i=0;i<150;i++){const x=rand()*w,y=rand()*h,a=rand()*6.3,l=8+rand()*20,b=(rand()-.5)*10;g.strokeStyle=rand()<.6?'rgba(100,62,24,.13)':'rgba(255,255,255,.22)';g.lineWidth=.8+rand();
+    for(const ox of[-w,0,w])for(const oy of[-h,0,h]){g.beginPath();g.moveTo(x+ox,y+oy);g.quadraticCurveTo(x+ox+Math.cos(a)*l/2+b,y+oy+Math.sin(a)*l/2-b,x+ox+Math.cos(a)*l,y+oy+Math.sin(a)*l);g.stroke()}}});
+const stain=tile(720,360,(g,w,h)=>{for(let i=0;i<210;i++){const y=rand()*h,k=1+(rand()*3|0),A=2+rand()*7,ph=rand()*6.3;g.strokeStyle=rand()<.68?`rgba(0,0,0,${.08+rand()*.3})`:`rgba(255,190,120,${.03+rand()*.09})`;g.lineWidth=.7+rand()*rand()*4;
+  for(const o of[-h,0,h]){g.beginPath();for(let x=-12;x<=w+12;x+=12)g.lineTo(x,o+y+Math.sin(x/w*6.2832*k+ph)*A);g.stroke()}}});
+const st=document.documentElement.style;st.setProperty('--paper',paper);st.setProperty('--stain',stain)}
 /* ---------- tuning ---------- */
 const RUSH=2.3;             // how hard the accuracy bar speeds up toward the green
 const ROAM=.72;             // how far from the middle the green can land (0 = always centered, 1 = the very ends)
-const DROP=.05;             // chance a dart bounces out instead of sticking
+const DROP=.01;             // chance a dart bounces out instead of sticking
 const WILD=1.7;             // how far off the worst possible release lands
 // Per difficulty: M = seconds per sweep moving the circle, A = seconds per accuracy sweep, g = half-width of the green (bar is -1 to 1)
 const SPEEDS={chill:{n:'Easy',d:'Slow bars',M:2.7,A:1.9,g:.07},pub:{n:'Normal',d:'Quick bars',M:2,A:1.4,g:.035},pro:{n:'Hard',d:'Fast bars',M:1.3,A:1,g:.025}};
@@ -290,6 +326,21 @@ let lastRecap='',flipNow='';
 const startPhase=v=>{const u=(v/PLAY+1)/2;return Math.random()<.5?u:2-u}; // begin at this spot, going either way
 function toAim(){state='height';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,on:false};green=(Math.random()*2-1)*ROAM;$('play').style.setProperty('--c',50+green*50+'%');phase=startPhase(aim.y);readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);panel();tell()}
 
+// Easiest way to land on exactly zero with the darts left. Fewest darts first, then the biggest targets:
+// singles, then doubles, then the bulls, then triples. In a tie, take the bigger number first.
+const AIMS=[...ORDER].sort((a,b)=>b-a).flatMap(n=>[[n,''+n,1],[n*2,'D'+n,2.4],[n*3,'T'+n,3.4]]).concat([[25,'25',3],[50,'Bull',3.2]]).sort((a,b)=>a[2]-b[2]||b[0]-a[0]);
+const outs={};
+function finishFor(score,darts){
+  const key=score+'/'+darts;if(key in outs)return outs[key];
+  let best=null;
+  if(score>0&&score<=darts*60)for(let n=1;n<=darts&&!best;n++){
+    if(n===1){const a=AIMS.find(q=>q[0]===score);if(a)best={cost:a[2],path:[a[1]]};continue}
+    for(const a of AIMS){if(a[0]>=score)continue;const rest=finishFor(score-a[0],n-1);if(rest&&rest.path.length===n-1&&(!best||a[2]+rest.cost<best.cost-1e-9))best={cost:a[2]+rest.cost,path:[a[1],...rest.path]}}}
+  return outs[key]=best}
+const slot=t=>t[0]==='T'?0:t[0]==='D'||t==='Bull'?2:1; // shown the way players call it: triples first, doubles last
+function footer(text,score,thrown){ // bottom line of the scoreboard: the finish if there is one, otherwise the usual note
+  const left=thrown>=3?3:3-thrown,f=score>0&&finishFor(score,left),h=$('hist');
+  h.className=f?'win':'';h.innerHTML=f?'To win '+[...f.path].sort((x,y)=>slot(x)-slot(y)).map(t=>`<b>${t}</b>`).join(''):esc(text)}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const flips=(n,was)=>[...String(n).padStart(3,'0')].map((c,i)=>`<span class="${was&&was[i]!==c?'t':''}">${c}</span>`).join('');
 const slots=t=>[0,1,2].map(i=>t[i]?`<div class="hit"><b>${esc(t[i].tag)}</b></div>`:`<div class="${i===t.length?'on':''}">Dart ${i+1}</div>`).join('')+`<div class="sum">Round<b>${t.reduce((a,x)=>a+x.pts,0)}</b></div>`;
@@ -302,7 +353,7 @@ function board(){
   if(flipNow&&flipNow!==s)for(let i=0;i<4;i++)beep(1500,.02,'square',.04,i*.05);
   flipNow=s;
   $('slots').innerHTML=slots(G.turn);
-  $('hist').textContent=G.rounds.length?'Last rounds:  '+G.rounds.slice(-6).reverse().join('  ·  '):(G.mode==='x301'?'Finish on exactly zero':'Three darts a round');
+  footer(G.rounds.length?'Last rounds:  '+G.rounds.slice(-6).reverse().join('  ·  '):(G.mode==='x301'?'Finish on exactly zero':'Three darts a round'),G.mode==='x301'&&!G.done?G.score:0,G.turn.length);
 }
 const TIPS={height:'Hold to move the circle up and down. Let go to set it.',side:'Now hold to move it left and right.',power:'Hold, then let go on the green. It moves every throw.'};
 function panel(){
@@ -478,7 +529,7 @@ function duo(){
   const was=flipNow||[];d.forEach((e,i)=>{e.className=(i===0)===my?'up':'';e.firstChild.textContent=n[i]+(i?'':' (you)');const f=e.lastChild,t=String(s[i]).padStart(3,'0');if(f.dataset.v!==t||!f.firstChild){f.innerHTML=flips(s[i],was[i]);f.dataset.v=t;f.setAttribute('aria-label',n[i]+' '+s[i])}});
   flipNow=s.map(v=>String(v).padStart(3,'0'));
   $('slots').innerHTML=slots(my?G.turn:(O&&same()?O.turn:[]));
-  $('hist').textContent=`${my?'Your throw':(O?O.name:'Friend')+' throws'}  ·  Matches ${M.wins} to ${O?O.wins:0}  ·  ${SPEEDS[G.speed].n}`}
+  const up=my?G:(O&&same()?O:null);footer(`${my?'Your throw':(O?O.name:'Friend')+' throws'}  ·  Matches ${M.wins} to ${O?O.wins:0}  ·  ${SPEEDS[G.speed].n}`,up&&!up.done?up.score:0,up?up.turn.length:0)}
 let spect=false;
 function enter(){ // into the match, fresh or rejoined
   spect=false;held.visible=false;aim=null;state='watch';board();panel();
