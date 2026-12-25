@@ -331,8 +331,9 @@ function setup(){show('setup');segs('modes',MODES,'mode',setup);segs('starts',ST
 function begin(){closeRoom();M=null;spect=false;G=newGame();keep();clearDarts();lastRecap='';play()}
 function play(){show('play');flipNow='';$('play').style.setProperty('--g',SPEEDS[G.speed].g*50+'%');if(G.mp)return enter();board();toAim()}
 let lastRecap='',flipNow='';
-const clock=(sec,from=performance.now())=>{dueAt=from+sec*1000;ticked=99};
-function toAim(){state='aim';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,vx:0,vy:0,on:true};green=(Math.random()*2-1)*ROAM;$('play').style.setProperty('--c',50+green*50+'%');readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);clock(SPEEDS[G.speed].t,readyAt);panel();tell()}
+const clock=sec=>{dueAt=performance.now()+sec*1000;ticked=99};
+const grab=()=>{if(state==='aim'&&dueAt===Infinity)clock(SPEEDS[G.speed].t)}; // the shot clock waits for the first touch of the stick
+function toAim(){state='aim';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,vx:0,vy:0,on:true};green=(Math.random()*2-1)*ROAM;$('play').style.setProperty('--c',50+green*50+'%');readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);dueAt=Infinity;ticked=99;panel();tell()}
 
 // Easiest way to land on exactly zero with the darts left. Fewest darts first, then the biggest targets:
 // singles, then doubles, then the bulls, then triples. In a tie, take the bigger number first.
@@ -380,7 +381,7 @@ function panel(){
 const S=$('stick'),keys={};
 const knob=(x,y)=>{$('knob').style.transform=`translate(${x*34}px,${y*34}px)`};
 function lean(e){const b=S.getBoundingClientRect(),dx=(e.clientX-b.left-b.width/2)/46,dy=(e.clientY-b.top-b.height/2)/46,l=Math.hypot(dx,dy),k=l>1?1/l:1;stick.x=dx*k;stick.y=dy*k;if(l>.25)stick.moved=true;knob(stick.x,stick.y)}
-S.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='aim'||stick)return;wake();try{S.setPointerCapture(e.pointerId)}catch(_){}stick={id:e.pointerId,x:0,y:0,moved:false};lean(e)});
+S.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='aim'||stick)return;wake();try{S.setPointerCapture(e.pointerId)}catch(_){}grab();stick={id:e.pointerId,x:0,y:0,moved:false};lean(e)});
 S.addEventListener('pointermove',e=>{if(stick&&e.pointerId===stick.id)lean(e)});
 S.addEventListener('pointerup',e=>{if(!stick||e.pointerId!==stick.id)return;const m=stick.moved;letGo();if(m)lockAim()}); // a stray tap in the middle does nothing
 S.addEventListener('pointercancel',()=>letGo());S.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
@@ -416,7 +417,7 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest?.('input,#lcode
 H.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 addEventListener('blur',cancel);
 addEventListener('keydown',e=>{if($('play').hidden)return;
-  if(state==='aim'&&e.key.startsWith('Arrow')){e.preventDefault();keys[e.key]=1}
+  if(state==='aim'&&e.key.startsWith('Arrow')){e.preventDefault();grab();keys[e.key]=1}
   if(e.code==='Space'&&!e.target.closest?.('.ic')){e.preventDefault();if(e.repeat)return;if(state==='aim')lockAim();else down()}});
 addEventListener('keyup',e=>{delete keys[e.key];if(e.code==='Space'&&press){e.preventDefault();up()}});
 
