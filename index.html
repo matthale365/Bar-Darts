@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Bar Darts</title>
-<meta name="description" content="A 3D darts game played with timing instead of swiping. The player holds and releases a charge bar to steer an X up and down, then left and right, then stops a fast accuracy bar near its narrow green center and watches the dart fly. Has countdown games from 101 to 501, an eight-round high score game, three difficulty levels, a dart customizer for tip, shaft and fletching, and live two-player matches joined with a room code. Bright cobalt sunburst arcade look with marquee bulbs. Also known as a dartboard game, pub darts or power bar game.">
+<meta name="description" content="A 3D darts game played with timing instead of swiping. The player holds and releases a charge bar to steer a see-through circle up and down, then left and right, then stops a fast accuracy needle on a narrow green spot that moves every throw and watches the dart fly. Has countdown games from 101 to 501, an eight-round high score game, three difficulty levels, a dart customizer for tip, shaft and fletching, and live two-player matches joined with a room code. Bright cobalt sunburst arcade look with marquee bulbs. Also known as a dartboard game, pub darts or power bar game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
@@ -46,7 +46,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 #hist{font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-align:center;min-height:18px}
 </style>
 <header id="top">
- <div id="title"><h1>Bar Darts</h1><p>Steer the X. Stop on green. Hope.</p></div>
+ <div id="title"><h1>Bar Darts</h1><p>Steer the circle. Stop on green. Hope.</p></div>
  <div id="sb" hidden>
   <div class="row">
    <button class="ic" id="home" aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -108,7 +108,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 #fill{left:0;bottom:0;background:var(--sun);width:100%;height:100%;transform-origin:0 100%;transform:scaleX(0)}
 .nd{display:none!important;width:8px;top:-2px;bottom:-2px;margin-left:-4px;background:var(--ink);border-radius:4px;box-shadow:0 0 0 2px #fff}
 .acc .nd{display:block!important}.acc #fill{display:none}
-.track.acc{overflow:visible;background:linear-gradient(90deg,var(--sun) 8%,#b9c93a 40%,#5dbb50 calc(48.6% - var(--g,1.4%)),#0fa551 calc(50% - var(--g,1.4%)) calc(50% + var(--g,1.4%)),#5dbb50 calc(51.4% + var(--g,1.4%)),#b9c93a 60%,var(--sun) 92%)}
+.track.acc{overflow:visible;background:linear-gradient(90deg,var(--sun) calc(var(--c,50%) - 42%),#b9c93a calc(var(--c,50%) - 10%),#5dbb50 calc(var(--c,50%) - 1.4% - var(--g,1.4%)),#0fa551 calc(var(--c,50%) - var(--g,1.4%)) calc(var(--c,50%) + var(--g,1.4%)),#5dbb50 calc(var(--c,50%) + 1.4% + var(--g,1.4%)),#b9c93a calc(var(--c,50%) + 10%),var(--sun) calc(var(--c,50%) + 42%))}
 #hold{width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 38% 28%,#ff8172,var(--red) 55%);color:#fff;font:400 19px/1.1 var(--show);box-shadow:0 9px 0 #9c1912,0 9px 0 5px var(--ink);touch-action:none;transform:translateY(-5px)}
 #hold.down{transform:translateY(2px);box-shadow:0 2px 0 #9c1912,0 2px 0 5px var(--ink)}
 #recap{display:grid;gap:9px;align-content:center;height:100%}
@@ -177,10 +177,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 {
 const $=i=>document.getElementById(i), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* ---------- tuning ---------- */
-const RUSH=2.3;             // how hard the accuracy bar speeds up toward the center
+const RUSH=2.3;             // how hard the accuracy bar speeds up toward the green
+const ROAM=.72;             // how far from the middle the green can land (0 = always centered, 1 = the very ends)
 const DROP=.05;             // chance a dart bounces out instead of sticking
 const WILD=1.7;             // how far off the worst possible release lands
-// Per difficulty: M = seconds per sweep moving the X, A = seconds per accuracy sweep, g = half-width of the green (bar is -1 to 1)
+// Per difficulty: M = seconds per sweep moving the circle, A = seconds per accuracy sweep, g = half-width of the green (bar is -1 to 1)
 const SPEEDS={chill:{n:'Easy',d:'Slow bars',M:2.7,A:1.9,g:.07},pub:{n:'Normal',d:'Quick bars',M:2,A:1.4,g:.035},pro:{n:'Hard',d:'Fast bars',M:1.3,A:1,g:.025}};
 const STARTS=Object.fromEntries([101,201,301,401,501].map(n=>[n,{n}]));
 const PAGE=location.origin+location.pathname;
@@ -203,10 +204,10 @@ function scoreAt(x,y){
 }
 // Sweeps 0 to 1 and back again, forever.
 const tri=t=>1-Math.abs(((t%2)+2)%2-1);
-// Accuracy needle, -1 to 1: slow at the ends, fastest through the center.
-const needle=(ms,A)=>Math.tanh(RUSH*(tri(ms/1000/A)*2-1))/Math.tanh(RUSH);
+// Accuracy needle, -1 to 1: slow at the ends, fastest through the green, which sits at c. Its speed there is the same wherever c is.
+const needle=(ms,A,c)=>{const d=tri(ms/1000/A)*2-1-c,side=d<0?1+c:1-c;return c+side*Math.tanh(RUSH*d/side)/Math.tanh(RUSH)};
 // Perfect center = no error. Outside it the miss starts tiny and keeps growing.
-const missBy=(n,g)=>{const e=Math.abs(n);return e<=g?0:Math.pow((e-g)/(1-g),1.15)*WILD};
+const missBy=(d,g)=>{const e=Math.min(1,Math.abs(d));return e<=g?0:Math.pow((e-g)/(1-g),1.15)*WILD};
 
 /* ---------- saved bits ---------- */
 let store={best:{},mode:'x301',start:301,speed:'pub',mute:false,nick:'',look:{t:1,s:13,f:0,p:1,a:12,b:0}};
@@ -274,7 +275,7 @@ $('ctabs').onclick=e=>{const b=e.target.closest('button');if(b){ctab=b.dataset.t
 $('copts').onclick=e=>{const b=e.target.closest('button');if(b){beep(620,.05);wear({...store.look,[b.dataset.k]:+b.dataset.i})}};
 
 /* ---------- game state ---------- */
-let G=null, state='menu', aim=null, phase=0, press=null, timer=0, readyAt=0;
+let G=null, state='menu', aim=null, phase=0, press=null, timer=0, readyAt=0, green=0;
 const newGame=(o=store)=>({mode:o.mode,start:o.start,speed:o.speed,score:o.mode==='x301'?o.start:0,turn:[],base:o.mode==='x301'?o.start:0,rounds:[],darts:0,total:0,done:false,end:false});
 const show=id=>{for(const i of['menu','custom','setup','mp','make','lobby','play','over'])$(i).hidden=i!==id;$('title').hidden=id==='play'||id==='over';$('sb').hidden=!$('title').hidden};
 const bestKey=(g=store)=>(g.mode==='x301'?'x'+(g.start||301):g.mode)+'-'+g.speed+'-x';
@@ -283,11 +284,11 @@ function menu(){clearTimeout(timer);endPress();state='menu';drawFlight($('mini')
 function segs(id,o,k,re){const el=$(id);el.innerHTML=Object.entries(o).map(([i,m])=>`<button data-k="${i}" aria-pressed="${String(store[k])===i}">${m.n}${m.d?`<small>${m.d}</small>`:''}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(!b)return;store[k]=k==='start'?+b.dataset.k:b.dataset.k;save();beep(520,.06);re()}}
 function setup(){show('setup');segs('modes',MODES,'mode',setup);segs('starts',STARTS,'start',setup);segs('speeds',SPEEDS,'speed',setup);$('starts').hidden=store.mode!=='x301';
   const b=store.best[bestKey()];$('best').textContent=store.mode==='x301'?(b?`Best: finished in ${b} darts`:'Land on exactly zero to win'):(b?`Best: ${b} points`:'24 darts, as many points as you can')}
-function begin(){if(G?.mp)return rematch();G=newGame();clearDarts();lastRecap='';play()}
+function begin(){closeRoom();M=null;spect=false;G=newGame();keep();clearDarts();lastRecap='';play()}
 function play(){show('play');flipNow='';$('play').style.setProperty('--g',SPEEDS[G.speed].g*50+'%');if(G.mp)return enter();board();toAim()}
 let lastRecap='',flipNow='';
 const startPhase=v=>{const u=(v/PLAY+1)/2;return Math.random()<.5?u:2-u}; // begin at this spot, going either way
-function toAim(){state='height';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,on:false};phase=startPhase(aim.y);readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);panel();tell()}
+function toAim(){state='height';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,on:false};green=(Math.random()*2-1)*ROAM;$('play').style.setProperty('--c',50+green*50+'%');phase=startPhase(aim.y);readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);panel();tell()}
 
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const flips=(n,was)=>[...String(n).padStart(3,'0')].map((c,i)=>`<span class="${was&&was[i]!==c?'t':''}">${c}</span>`).join('');
@@ -303,7 +304,7 @@ function board(){
   $('slots').innerHTML=slots(G.turn);
   $('hist').textContent=G.rounds.length?'Last rounds:  '+G.rounds.slice(-6).reverse().join('  ·  '):(G.mode==='x301'?'Finish on exactly zero':'Three darts a round');
 }
-const TIPS={height:'Hold to move the X up and down. Let go to set it.',side:'Now hold to move it left and right.',power:'Hold, then let go on the green.'};
+const TIPS={height:'Hold to move the circle up and down. Let go to set it.',side:'Now hold to move it left and right.',power:'Hold, then let go on the green. It moves every throw.'};
 function panel(){
   const w=state==='watch',k={height:0,side:1,power:2}[state],q=w?(O?.aim?O.st:-1):k;
   [...$('steps').children].forEach((s,i)=>s.className=q===undefined||i<q?'ok':i===q?'now':'');
@@ -321,7 +322,7 @@ function fillBar(p){$('fill').style.transform=state==='side'?`scaleX(${p})`:`sca
 function down(){if(press||performance.now()<readyAt||$('stage').hidden||state==='menu')return;wake();press=performance.now();aim.on=true;$('hold').classList.add('down');hum(true)}
 function track(now){ // what the bar is doing right now, while held
   const ms=now-press,S=SPEEDS[G.speed];
-  if(state==='power')return needle(ms,S.A);
+  if(state==='power')return needle(ms,S.A,green);
   const p=tri(phase+ms/1000/S.M);aim[state==='height'?'y':'x']=(p*2-1)*PLAY;return p;
 }
 function endPress(){press=null;$('hold').classList.remove('down');hum(false)}
@@ -343,8 +344,8 @@ addEventListener('keydown',e=>{if($('play').hidden)return;
 addEventListener('keyup',e=>{if(e.code==='Space'&&press){e.preventDefault();up()}});
 
 function launch(n){
-  const m=missBy(n,SPEEDS[G.speed].g),a=Math.random()*Math.PI*2,x=aim.x+Math.cos(a)*m,y=aim.y+Math.sin(a)*m; // distance is skill, direction is luck
-  const w=!m?'Perfect, right on the X':m<.12?'So close, just off the X':m<.4?'A bit off the X':m<.9?'Well off the X':'Wild throw';
+  const m=missBy(n-green,SPEEDS[G.speed].g),a=Math.random()*Math.PI*2,x=aim.x+Math.cos(a)*m,y=aim.y+Math.sin(a)*m; // distance is skill, direction is luck
+  const w=!m?'Perfect, dead center':m<.12?'So close, just off center':m<.4?'A bit off':m<.9?'Well off':'Wild throw';
   const out=Math.random()<DROP&&Math.hypot(x,y)<RAD.board;
   lastRecap=`<div class="track acc"><i class="nd" style="left:${(n+1)*50}%"></i></div><p>${w}${out?', but it fell out':''}</p>`;
   state='fly';if(G.mp){G.shot={n:G.darts+1,leg:M.leg,x,y,out};tell()}panel();noise(.25,1800,.25);fly(x,y,()=>land(x,y,out),store.look,out);
@@ -563,9 +564,9 @@ const cOn=new T.Color('#fff6cf'),cOff=new T.Color('#a8541c');let partyUntil=0;
 
 const boardSet=scene.children.filter(o=>o.isMesh&&o!==wall);
 
-// the X: where the player wants to hit
+// the aiming circle: see-through and with no center mark, so lining it up exactly takes a good eye
 const zone=new T.Group();scene.add(zone);zone.visible=false;
-for(const[w,l,c,z]of[[.17,.62,'#1c1530',0],[.09,.54,'#ffc928',.004]])for(const q of[1,-1]){const m=new T.Mesh(new T.PlaneGeometry(w,l),new T.MeshBasicMaterial({color:c}));m.rotation.z=q*Math.PI/4;m.position.z=z;zone.add(m)}
+for(const[g,c,o]of[[new T.CircleGeometry(.215,48),'#ffc928',.5],[new T.RingGeometry(.215,.245,48),'#fff3dc',.9]]){const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false}));m.position.z=zone.children.length*.004;zone.add(m)}
 
 // dart: tip at origin, tail along +z
 const finG=SHAPES.map(([,P])=>{const g=new T.ShapeGeometry(new T.Shape(P.map(p=>new T.Vector2(...p)))),a=g.attributes.position,u=g.attributes.uv;each(a.count,i=>u.setXY(i,a.getX(i)/.32,1-a.getY(i)/.55));g.rotateX(Math.PI/2);return g});
@@ -620,10 +621,10 @@ function step(now){
   D+=(tD-D)*ez;ox+=(tx-ox)*ez;oy+=(ty-oy)*ez;
   // bar
   let p=0;if(press&&G){const v=track(performance.now());
-    if(state==='power'){p=1-Math.abs(v);$('needle').style.left=(v+1)*50+'%'}else fillBar(v);
+    if(state==='power'){p=Math.max(0,1-Math.abs(v-green));$('needle').style.left=(v+1)*50+'%'}else fillBar(v);
     if(G.mp&&R&&state!=='power'&&now-lastAim>70){lastAim=now;R.live({aim:{x:aim.x,y:aim.y}})}
     if(osc)osc.frequency.value=state==='power'?170+p*520:240+v*200}
-  // the X
+  // the aiming circle
   zone.visible=!!aim&&aim.on&&(state==='height'||state==='side'||state==='power');if(zone.visible)zone.position.set(aim.x,aim.y,.03);
   else if(state==='watch'&&O?.aim&&same()){zone.visible=true;zone.position.lerp(v3.set(O.aim.x,O.aim.y,.03),1-Math.exp(-dt*16))}
   // held dart pulls back with the charge
@@ -656,7 +657,7 @@ document.fonts?.load('40px "Bowlby One"').then(()=>boardT.redraw()).catch(()=>{}
 
 /* ---------- buttons ---------- */
 const tap=(id,f)=>$(id).addEventListener('click',()=>{wake();beep(440,.07);f()});
-tap('single',setup);tap('back',menu);tap('start',begin);tap('again',begin);tap('omenu',()=>{if(G.mp){closeRoom();M=null;G=null;keep()}menu()});
+tap('single',setup);tap('back',menu);tap('start',begin);tap('again',()=>G.mp?rematch():begin());tap('omenu',()=>{if(G.mp){closeRoom();M=null;G=null;keep()}menu()});
 tap('resume',()=>G.mp?rejoin():play());
 tap('mydart',()=>{state='custom';$('custom').insertBefore($('cust'),$('custom').lastElementChild);$('cust').hidden=false;$('cstat').hidden=true;show('custom');workshop()});
 tap('cdone',menu);
