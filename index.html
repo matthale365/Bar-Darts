@@ -638,7 +638,7 @@ for(const r of[RAD.bull,RAD.outer,RAD.t0,RAD.t1,RAD.d0,RAD.d1])mesh(new T.TorusG
 for(let i=0;i<20;i++){const a=(i*18+9)*Math.PI/180,w=mesh(new T.BoxGeometry(.014,RAD.d1-RAD.outer,.014),wire,scene,false),m=(RAD.d1+RAD.outer)/2;w.position.set(Math.sin(a)*m,Math.cos(a)*m,.008);w.rotation.z=-a}
 for(const[q,w,z]of[[2.215,.03,.03],[1.76,.012,.02]])mesh(new T.TorusGeometry(q,w,12,128),wire).position.z=z; // steel rims
 // soft glare from the lamp
-{const m=new T.Mesh(new T.PlaneGeometry(2.7,1.1),new T.MeshBasicMaterial({map:tex(256,(g,n)=>{const q=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);q.addColorStop(0,'rgba(255,244,222,1)');q.addColorStop(.45,'rgba(255,240,210,.38)');q.addColorStop(1,'rgba(255,240,210,0)');g.fillStyle=q;g.fillRect(0,0,n,n)}),transparent:true,opacity:.2,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));m.position.set(-.6,1.15,.02);m.rotation.z=.35;scene.add(m)}
+{const m=new T.Mesh(new T.PlaneGeometry(2.7,1.1),new T.MeshBasicMaterial({map:tex(256,(g,n)=>{const q=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);q.addColorStop(0,'rgba(255,244,222,1)');q.addColorStop(.45,'rgba(255,240,210,.38)');q.addColorStop(1,'rgba(255,240,210,0)');g.fillStyle=q;g.fillRect(0,0,n,n)}),transparent:true,opacity:.11,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));m.position.set(-.6,1.15,.02);m.rotation.z=.35;scene.add(m)}
 
 const boardSet=scene.children.filter(o=>o.isMesh&&o!==wall);
 
