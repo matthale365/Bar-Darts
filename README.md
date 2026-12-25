@@ -1,6 +1,6 @@
 # Bar Darts
 
-A 3D darts game played with timing. Hold and release to set the height, then the side, then stop the needle on the green.
+A 3D darts game played with timing. Steer the circle with a joystick (it slides like ice), beat the shot clock, then stop the needle on the green.
 
 **Play:** https://matthale365.github.io/Bar-Darts/
 

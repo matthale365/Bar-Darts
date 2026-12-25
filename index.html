@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Bar Darts</title>
-<meta name="description" content="A 3D darts game played with timing instead of swiping. The player holds and releases a charge bar to steer a see-through circle up and down, then left and right, then stops a fast accuracy needle on a narrow green spot that moves every throw and watches the dart fly. Has countdown games from 101 to 501, an eight-round high score game, three difficulty levels, a dart customizer for tip, shaft and fletching, and live two-player matches joined with a room code. Classic pub look with a lifelike board on a dark wood wall. Also known as a dartboard game, pub darts or power bar game.">
+<meta name="description" content="A 3D darts game played with timing instead of swiping. The player steers a circle that slides like it is on ice with a thumb joystick, beats a shot clock, then stops a fast needle on a green spot that moves every throw. Has countdown games from 101 to 501, an eight-round high score game, three difficulty levels, a dart customizer for tip, shaft and fletching, and live two-player matches joined with a room code. Classic pub look with a lifelike board on a dark wood wall. Also known as a dartboard game, pub darts or power bar game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
@@ -101,13 +101,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 #stage{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:14px;align-items:center}
 #ctl{height:100%;display:grid;gap:8px;align-content:center}
 #ctl p{font-weight:700;line-height:1.25}
-#play.v #ctl{grid-template-columns:minmax(0,1fr) 46px;align-items:center;align-content:stretch}
 .track{position:relative;background:var(--ink);border-radius:13px;overflow:hidden;height:46px;border:4px solid var(--ink)}
-#play.v .track{height:100%;grid-column:2;grid-row:1}
 .track i{position:absolute;display:block}
-#fill{left:0;bottom:0;background:var(--sun);width:100%;height:100%;transform-origin:0 100%;transform:scaleX(0)}
 .nd{display:none!important;width:8px;top:-2px;bottom:-2px;margin-left:-4px;background:var(--ink);border-radius:4px;box-shadow:0 0 0 2px #fff}
-.acc .nd{display:block!important}.acc #fill{display:none}
+.acc .nd{display:block!important}
 .track.acc{overflow:visible;background:linear-gradient(90deg,var(--sun) calc(var(--c,50%) - 42%),#b9c93a calc(var(--c,50%) - 10%),#5dbb50 calc(var(--c,50%) - 1.4% - var(--g,1.4%)),#0fa551 calc(var(--c,50%) - var(--g,1.4%)) calc(var(--c,50%) + var(--g,1.4%)),#5dbb50 calc(var(--c,50%) + 1.4% + var(--g,1.4%)),#b9c93a calc(var(--c,50%) + 10%),var(--sun) calc(var(--c,50%) + 42%))}
 #hold{width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 38% 28%,#ff8172,var(--red) 55%);color:#fff;font:400 19px/1.1 var(--show);box-shadow:0 9px 0 #9c1912,0 9px 0 5px var(--ink);touch-action:none;transform:translateY(-5px)}
 #hold.down{transform:translateY(2px);box-shadow:0 2px 0 #9c1912,0 2px 0 5px var(--ink)}
@@ -157,11 +154,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
   <div class="two"><button class="big plain" id="lback">Leave</button><button class="big red" id="copy" style="justify-content:center">Copy invite</button></div>
  </div>
  <div class="card" id="play" hidden>
-  <div id="steps"><span>Height</span><span>Side</span><span>Accuracy</span></div>
+  <div id="steps"><span>Aim</span><span>Accuracy</span><span id="clock" aria-label="Seconds left"></span></div>
   <div id="recap"></div>
   <div id="stage" hidden>
-   <div id="ctl"><p id="tip"></p><div class="track" id="bar"><i id="fill"></i><i class="nd" id="needle"></i></div></div>
+   <div id="ctl"><p id="tip"></p><div class="track acc" id="bar"><i class="nd" id="needle"></i></div></div>
    <button id="hold">HOLD</button>
+   <div id="stick" role="group" aria-label="Joystick. Arrow keys steer, space locks."><i id="knob"></i></div>
   </div>
  </div>
  <div class="card" id="over" hidden>
@@ -191,11 +189,18 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 #steps .now{background:var(--paper,none),linear-gradient(#ffd95c,#eab21c)}
 .card input{background:var(--paper,none),#fffaf0;box-shadow:inset 0 2px 5px #0003}
 .track{background:linear-gradient(90deg,#0d0805,#2a1b12);box-shadow:0 0 0 2px #b98a3e,0 2px 5px 2px #0005}
-#fill{background:var(--paper,none),linear-gradient(90deg,#ffdc62,#e9ac12)}
 .track.acc::after{content:"";position:absolute;inset:0;border-radius:9px;background:var(--paper,none),linear-gradient(#fff6,#fff0 42%,#0003);pointer-events:none}.nd{z-index:1}
 #hold{border:6px solid #0000;background:var(--paper,none) padding-box,radial-gradient(circle at 38% 26%,#ff9484,#ee3a2c 48%,#b81f14) padding-box,conic-gradient(from 30deg,#f6d98c,#9a6a22,#e9c063,#7d5216,#f6d98c,#a87629,#f6d98c) border-box;box-shadow:inset 0 -6px 12px #7a100a88,inset 0 3px 6px #fff5,0 8px 0 #5c3c10,0 12px 12px #0007;text-shadow:0 2px 2px #7a100a}
 #hold.down{box-shadow:inset 0 4px 14px #7a100acc,0 1px 0 #5c3c10,0 2px 4px #0007}
 #copts button{box-shadow:inset 0 0 0 1px #0004,inset 0 2px 1px #fff7,inset 0 -3px 4px #0003,0 1px 2px #0004}
+#steps{grid-template-columns:1fr 1fr 58px}
+#steps #clock{background:var(--paper,none),linear-gradient(90deg,#8fce74 var(--left,100%),#d9c69b 0);color:var(--ink);font-family:var(--show);font-weight:400;font-variant-numeric:tabular-nums}
+#steps #clock.late{background:var(--paper,none),linear-gradient(90deg,#f0483a var(--left,100%),#d9c69b 0)}
+#stick{display:none;width:132px;height:132px;border-radius:50%;position:relative;touch-action:none;cursor:grab;border:7px solid #0000;
+ background:radial-gradient(circle,#0b0604 26%,#0000 27%) padding-box,radial-gradient(circle at 50% 8%,#ffd98a 3px,#0000 4px) padding-box,radial-gradient(circle at 50% 92%,#ffd98a 3px,#0000 4px) padding-box,radial-gradient(circle at 8% 50%,#ffd98a 3px,#0000 4px) padding-box,radial-gradient(circle at 92% 50%,#ffd98a 3px,#0000 4px) padding-box,radial-gradient(circle,#1a0f09,#3b2416) padding-box,conic-gradient(from 30deg,#f6d98c,#9a6a22,#e9c063,#7d5216,#f6d98c,#a87629,#f6d98c) border-box;
+ box-shadow:inset 0 6px 14px #000c,0 5px 0 #5c3c10,0 9px 12px #0007}
+#knob{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px;border-radius:50%;background:var(--paper,none),radial-gradient(circle at 36% 26%,#ff9c8c,#ee3a2c 45%,#a81a10);box-shadow:inset 0 -5px 10px #7a100a99,inset 0 3px 5px #fff6,0 7px 12px #000b;pointer-events:none}
+#play.aiming #stick{display:block}#play.aiming #hold,#play.aiming #bar{display:none}#play.aiming #stage{grid-template-columns:minmax(0,1fr) 134px}
 #lcode{color:#3a1c0c}
 </style>
 <script src="lib/three.min.js"></script>
@@ -217,12 +222,15 @@ const RUSH=2.3;             // how hard the accuracy bar speeds up toward the gr
 const ROAM=.72;             // how far from the middle the green can land (0 = always centered, 1 = the very ends)
 const DROP=.01;             // chance a dart bounces out instead of sticking
 const WILD=1.7;             // how far off the worst possible release lands
-// Per difficulty: M = seconds per sweep moving the circle, A = seconds per accuracy sweep, g = half-width of the green (bar is -1 to 1)
-const SPEEDS={chill:{n:'Easy',d:'Slow bars',M:2.7,A:1.9,g:.07},pub:{n:'Normal',d:'Quick bars',M:2,A:1.4,g:.035},pro:{n:'Hard',d:'Fast bars',M:1.3,A:1,g:.025}};
+// Per difficulty. Aiming on ice: J = push of the stick, F = friction (lower slides further), t = seconds to aim.
+// Accuracy: A = seconds per needle sweep, g = half-width of the green (bar is -1 to 1).
+const SPEEDS={chill:{n:'Easy',d:'Firm ice',J:4.4,F:2,t:12,A:1.9,g:.07},pub:{n:'Normal',d:'Slick ice',J:4.6,F:1.2,t:8,A:1.4,g:.035},pro:{n:'Hard',d:'Black ice',J:5.4,F:.75,t:6,A:1,g:.025}};
 const STARTS=Object.fromEntries([101,201,301,401,501].map(n=>[n,{n}]));
 const PAGE=location.origin+location.pathname;
 // Extra PeerJS options. If two phones cannot reach each other, add a TURN relay here: {config:{iceServers:[...]}}
 const NET={};
+const TOP=3.4;              // fastest the circle can slide, board units a second
+const SHOOT=5;              // seconds for the accuracy step
 const MODES={x301:{n:'Countdown',d:'Race to zero'},high:{n:'High score',d:'8 rounds'}};
 const ROUNDS=8, PLAY=1.7;   // PLAY = radius of the scoring area
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -311,20 +319,20 @@ $('ctabs').onclick=e=>{const b=e.target.closest('button');if(b){ctab=b.dataset.t
 $('copts').onclick=e=>{const b=e.target.closest('button');if(b){beep(620,.05);wear({...store.look,[b.dataset.k]:+b.dataset.i})}};
 
 /* ---------- game state ---------- */
-let G=null, state='menu', aim=null, phase=0, press=null, timer=0, readyAt=0, green=0;
+let G=null, state='menu', aim=null, press=null, stick=null, dueAt=0, ticked=0, timer=0, readyAt=0, green=0;
 const newGame=(o=store)=>({mode:o.mode,start:o.start,speed:o.speed,score:o.mode==='x301'?o.start:0,turn:[],base:o.mode==='x301'?o.start:0,rounds:[],darts:0,total:0,done:false,end:false});
 const show=id=>{for(const i of['menu','custom','setup','mp','make','lobby','play','over'])$(i).hidden=i!==id;$('title').hidden=id==='play'||id==='over';$('sb').hidden=!$('title').hidden};
-const bestKey=(g=store)=>(g.mode==='x301'?'x'+(g.start||301):g.mode)+'-'+g.speed+'-x';
+const bestKey=(g=store)=>(g.mode==='x301'?'x'+(g.start||301):g.mode)+'-'+g.speed+'-j';
 
-function menu(){clearTimeout(timer);endPress();state='menu';drawFlight($('mini'),store.look);aim=null;show('menu');const r=G&&!G.done;$('resume').hidden=!r;$('single').className='big '+(r?'plain':'red');if(r){$('resume').firstChild.textContent=G.mp?'Rejoin match':'Resume game';$('rtag').textContent=G.mp?M.code:(G.mode==='x301'?G.start||301:MODES[G.mode].n)+', '+G.score}}
+function menu(){clearTimeout(timer);endPress();letGo();state='menu';drawFlight($('mini'),store.look);aim=null;show('menu');const r=G&&!G.done;$('resume').hidden=!r;$('single').className='big '+(r?'plain':'red');if(r){$('resume').firstChild.textContent=G.mp?'Rejoin match':'Resume game';$('rtag').textContent=G.mp?M.code:(G.mode==='x301'?G.start||301:MODES[G.mode].n)+', '+G.score}}
 function segs(id,o,k,re){const el=$(id);el.innerHTML=Object.entries(o).map(([i,m])=>`<button data-k="${i}" aria-pressed="${String(store[k])===i}">${m.n}${m.d?`<small>${m.d}</small>`:''}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(!b)return;store[k]=k==='start'?+b.dataset.k:b.dataset.k;save();beep(520,.06);re()}}
 function setup(){show('setup');segs('modes',MODES,'mode',setup);segs('starts',STARTS,'start',setup);segs('speeds',SPEEDS,'speed',setup);$('starts').hidden=store.mode!=='x301';
   const b=store.best[bestKey()];$('best').textContent=store.mode==='x301'?(b?`Best: finished in ${b} darts`:'Land on exactly zero to win'):(b?`Best: ${b} points`:'24 darts, as many points as you can')}
 function begin(){closeRoom();M=null;spect=false;G=newGame();keep();clearDarts();lastRecap='';play()}
 function play(){show('play');flipNow='';$('play').style.setProperty('--g',SPEEDS[G.speed].g*50+'%');if(G.mp)return enter();board();toAim()}
 let lastRecap='',flipNow='';
-const startPhase=v=>{const u=(v/PLAY+1)/2;return Math.random()<.5?u:2-u}; // begin at this spot, going either way
-function toAim(){state='height';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,on:false};green=(Math.random()*2-1)*ROAM;$('play').style.setProperty('--c',50+green*50+'%');phase=startPhase(aim.y);readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);panel();tell()}
+const clock=(sec,from=performance.now())=>{dueAt=from+sec*1000;ticked=99};
+function toAim(){state='aim';const a=Math.random()*6.3,q=Math.sqrt(Math.random())*PLAY*.85;aim={x:Math.cos(a)*q,y:Math.sin(a)*q,vx:0,vy:0,on:true};green=(Math.random()*2-1)*ROAM;$('play').style.setProperty('--c',50+green*50+'%');readyAt=performance.now()+(G.mp&&!G.turn.length?800:0);clock(SPEEDS[G.speed].t,readyAt);panel();tell()}
 
 // Easiest way to land on exactly zero with the darts left. Fewest darts first, then the biggest targets:
 // singles, then doubles, then the bulls, then triples. In a tie, take the bigger number first.
@@ -355,35 +363,52 @@ function board(){
   $('slots').innerHTML=slots(G.turn);
   footer(G.rounds.length?'Last rounds:  '+G.rounds.slice(-6).reverse().join('  ·  '):(G.mode==='x301'?'Finish on exactly zero':'Three darts a round'),G.mode==='x301'&&!G.done?G.score:0,G.turn.length);
 }
-const TIPS={height:'Hold to move the circle up and down. Let go to set it.',side:'Now hold to move it left and right.',power:'Hold, then let go on the green. It moves every throw.'};
+const TIPS={aim:'Steer the circle. It slides like ice. Let go to lock it.',power:'Hold, then let go on the green. It moves every throw.'};
 function panel(){
-  const w=state==='watch',k={height:0,side:1,power:2}[state],q=w?(O?.aim?O.st:-1):k;
-  [...$('steps').children].forEach((s,i)=>s.className=q===undefined||i<q?'ok':i===q?'now':'');
-  $('stage').hidden=k===undefined;$('recap').hidden=k!==undefined;
+  const w=state==='watch',k={aim:0,power:1}[state],q=w?(O?.aim?O.st:-1):k;
+  [...$('steps').children].slice(0,2).forEach((s,i)=>s.className=q===undefined||i<q?'ok':i===q?'now':'');
+  $('stage').hidden=k===undefined;$('clock').style.visibility=k===undefined?'hidden':'';$('recap').hidden=k!==undefined;
   const idle=!!G.mp&&(w||spect);$('steps').hidden=idle;$('cstat').hidden=!idle;
   if(idle){if($('cust').parentNode!==$('play')){$('play').append($('cust'));workshop()}$('cust').hidden=false;$('stage').hidden=$('recap').hidden=true;$('cstat').textContent=w?watching():'Here it comes…';return}
   if($('cust').parentNode===$('play'))$('cust').hidden=true;
   if(k===undefined){$('recap').innerHTML=state==='fly'?'<p>Here it goes…</p>':lastRecap;return}
-  $('play').classList.toggle('v',state==='height');$('bar').classList.toggle('acc',state==='power');
-  $('tip').textContent=TIPS[state];$('needle').style.left='0%';fillBar(state==='power'?0:tri(phase));
+  $('play').classList.toggle('aiming',state==='aim');$('tip').textContent=TIPS[state];$('needle').style.left='0%';knob(0,0);
 }
-function fillBar(p){$('fill').style.transform=state==='side'?`scaleX(${p})`:`scaleY(${p})`}
 
-/* ---------- hold button ---------- */
-function down(){if(press||performance.now()<readyAt||$('stage').hidden||state==='menu')return;wake();press=performance.now();aim.on=true;$('hold').classList.add('down');hum(true)}
-function track(now){ // what the bar is doing right now, while held
-  const ms=now-press,S=SPEEDS[G.speed];
-  if(state==='power')return needle(ms,S.A,green);
-  const p=tri(phase+ms/1000/S.M);aim[state==='height'?'y':'x']=(p*2-1)*PLAY;return p;
-}
+
+/* ---------- joystick: pushes the circle, which keeps sliding. Letting go locks it ---------- */
+const S=$('stick'),keys={};
+const knob=(x,y)=>{$('knob').style.transform=`translate(${x*34}px,${y*34}px)`};
+function lean(e){const b=S.getBoundingClientRect(),dx=(e.clientX-b.left-b.width/2)/46,dy=(e.clientY-b.top-b.height/2)/46,l=Math.hypot(dx,dy),k=l>1?1/l:1;stick.x=dx*k;stick.y=dy*k;if(l>.25)stick.moved=true;knob(stick.x,stick.y)}
+S.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='aim'||stick)return;wake();try{S.setPointerCapture(e.pointerId)}catch(_){}stick={id:e.pointerId,x:0,y:0,moved:false};lean(e)});
+S.addEventListener('pointermove',e=>{if(stick&&e.pointerId===stick.id)lean(e)});
+S.addEventListener('pointerup',e=>{if(!stick||e.pointerId!==stick.id)return;const m=stick.moved;letGo();if(m)lockAim()}); // a stray tap in the middle does nothing
+S.addEventListener('pointercancel',()=>letGo());S.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+function letGo(){stick=null;for(const k in keys)delete keys[k];knob(0,0)}
+function lockAim(){if(state!=='aim')return;letGo();aim.vx=aim.vy=0;state='power';clock(SHOOT);beep(330,.07,'square',.06);panel();tell()}
+function slide(dt){ // one frame of ice
+  const q=SPEEDS[G.speed];let x=stick?stick.x:0,y=stick?-stick.y:0;
+  if(!stick){x=(keys.ArrowRight||0)-(keys.ArrowLeft||0);y=(keys.ArrowUp||0)-(keys.ArrowDown||0);const l=Math.hypot(x,y)||1;x/=l;y/=l}
+  const l=Math.hypot(x,y),f=l<.1?0:l;aim.vx+=x*f*q.J*dt;aim.vy+=y*f*q.J*dt;
+  const drag=Math.exp(-q.F*dt);aim.vx*=drag;aim.vy*=drag;const v=Math.hypot(aim.vx,aim.vy);if(v>TOP){aim.vx*=TOP/v;aim.vy*=TOP/v}
+  aim.x+=aim.vx*dt;aim.y+=aim.vy*dt;
+  const d=Math.hypot(aim.x,aim.y),edge=PLAY+.2;if(d>edge){const nx=aim.x/d,ny=aim.y/d,out=aim.vx*nx+aim.vy*ny;aim.x=nx*edge;aim.y=ny*edge;if(out>0){aim.vx-=1.5*out*nx;aim.vy-=1.5*out*ny}}} // soft bounce off the rim
+function runClock(now){ // out of time: the aim locks where it is, then the dart goes with whatever you have
+  const left=Math.max(0,dueAt-now),n=Math.ceil(left/1000);
+  if(n!==ticked){ticked=n;$('clock').textContent=Math.min(n,Math.ceil(state==='aim'?SPEEDS[G.speed].t:SHOOT));$('clock').className=n<=3?'late':'';if(n<=3&&n>0)beep(980,.05,'square',.05)}
+  $('clock').style.setProperty('--left',Math.min(1,left/1000/(state==='aim'?SPEEDS[G.speed].t:SHOOT))*100+'%');
+  if(left>0)return;beep(200,.25,'sawtooth',.08);
+  if(state==='aim')lockAim();else{const v=press?track(now):green>0?-1:1;endPress();launch(v)}}
+let hid=0;document.addEventListener('visibilitychange',()=>{const n=performance.now();if(document.hidden)hid=n;else if(hid&&!G?.mp)dueAt+=n-hid}); // the clock waits in single player only
+
+/* ---------- hold button: accuracy ---------- */
+function down(){if(press||state!=='power')return;wake();press=performance.now();$('hold').classList.add('down');hum(true)}
+const track=now=>needle(now-press,SPEEDS[G.speed].A,green);
 function endPress(){press=null;$('hold').classList.remove('down');hum(false)}
 function up(){if(!press)return;const now=performance.now(),ms=now-press,v=track(now);endPress();
-  if(ms<160&&state==='power'){panel();$('tip').textContent='Keep it held down, then let go on the green.';return}
-  beep(330,.07,'square',.06);
-  if(state==='power')return launch(v);
-  if(state==='height'){state='side';phase=startPhase(aim.x)}else state='power';
-  panel();tell()}
-function cancel(){if(!press)return;const now=performance.now();if(state!=='power')phase+=(now-press)/1000/SPEEDS[G.speed].M;endPress();panel()}
+  if(ms<160){panel();$('tip').textContent='Keep it held down, then let go on the green.';return}
+  beep(330,.07,'square',.06);launch(v)}
+function cancel(){letGo();if(!press)return;endPress();panel()}
 const H=$('hold');
 H.addEventListener('pointerdown',e=>{e.preventDefault();try{H.setPointerCapture(e.pointerId)}catch(_){}down()});
 H.addEventListener('pointerup',up);H.addEventListener('pointercancel',cancel);
@@ -391,8 +416,9 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest?.('input,#lcode
 H.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 addEventListener('blur',cancel);
 addEventListener('keydown',e=>{if($('play').hidden)return;
-  if(e.code==='Space'&&!e.target.closest?.('.ic')){e.preventDefault();if(!e.repeat)down()}});
-addEventListener('keyup',e=>{if(e.code==='Space'&&press){e.preventDefault();up()}});
+  if(state==='aim'&&e.key.startsWith('Arrow')){e.preventDefault();keys[e.key]=1}
+  if(e.code==='Space'&&!e.target.closest?.('.ic')){e.preventDefault();if(e.repeat)return;if(state==='aim')lockAim();else down()}});
+addEventListener('keyup',e=>{delete keys[e.key];if(e.code==='Space'&&press){e.preventDefault();up()}});
 
 function launch(n){
   const m=missBy(n-green,SPEEDS[G.speed].g),a=Math.random()*Math.PI*2,x=aim.x+Math.cos(a)*m,y=aim.y+Math.sin(a)*m; // distance is skill, direction is luck
@@ -457,7 +483,7 @@ function clean(p){ // what the other phone says is untrusted
 const keep=()=>{try{M&&G?.mp?localStorage.setItem('bar-darts-mp',JSON.stringify({M,G,t:Date.now()})):localStorage.removeItem('bar-darts-mp')}catch(e){}};
 function tell(){ // share my state
   if(!M||(G&&!G.mp))return;if(G)keep();if(!R)return;
-  const k={height:0,side:1,power:2}[state];
+  const k={aim:0,power:1}[state];
   R.send({v:1,code:M.code,at:Date.now(),pid:M.pid,opp:M.opp||null,seat:M.seat,name:M.name,look:store.look,cfg:M.cfg,leg:M.leg,wins:M.wins,st:k??0,aim:k!==undefined&&aim?.on?{x:aim.x,y:aim.y}:null,
     ...(G?{score:G.score,tn:G.rounds.length,last:G.rounds.at(-1)??0,done:G.done,turn:G.turn,shot:G.shot||null}:{})})}
 /* Phone to phone. The host registers the room code with the free PeerJS matchmaking server,
@@ -465,7 +491,7 @@ function tell(){ // share my state
 let closers=[],lastWhy='starting',lock=null;
 const awake=()=>navigator.wakeLock?.request('screen').then(l=>{if(R)lock=l;else l.release()}).catch(()=>{}); // a sleeping phone drops the match
 async function openRoom(note){
-  const m=M,host=m.seat==='host',room=()=>'bar-darts-v1-'+m.code.toLowerCase(),lines=new Map();
+  const m=M,host=m.seat==='host',room=()=>'bar-darts-v2-'+m.code.toLowerCase(),lines=new Map();
   let live=true,peer=null,cur={},again=0,dialing=0,up,down;lastWhy='starting';
   $(note).textContent='Connecting…';
   if(!window.Peer){$(note).textContent='The online part did not load. Check your internet and reload.';return false}
@@ -523,7 +549,7 @@ function watching(){
   if(!O)return'Finding your friend…';
   if(away)return`${O.name} dropped off. They can get back in with Rejoin match, code ${M.code}.`;
   if(O.leg<M.leg)return`Waiting for ${O.name} to say yes to a rematch`;
-  return O.aim?(O.st===2?`${O.name} is going for the green…`:`${O.name} is lining it up`):`${O.name} is up. Watch the board.`}
+  return O.aim?(O.st===1?`${O.name} is going for the green…`:`${O.name} is lining it up`):`${O.name} is up. Watch the board.`}
 function duo(){
   const my=mine()||(state!=='watch'&&!!G.turn.length&&!spect),d=[...$('duo').children],s=[G.score,O?O.score:M.cfg.start],n=[M.name,O?O.name:'Friend'];
   const was=flipNow||[];d.forEach((e,i)=>{e.className=(i===0)===my?'up':'';e.firstChild.textContent=n[i]+(i?'':' (you)');const f=e.lastChild,t=String(s[i]).padStart(3,'0');if(f.dataset.v!==t||!f.firstChild){f.innerHTML=flips(s[i],was[i]);f.dataset.v=t;f.setAttribute('aria-label',n[i]+' '+s[i])}});
@@ -698,15 +724,15 @@ function step(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const s=now/1000,ez=1-Math.exp(-dt*7);
   D+=(tD-D)*ez;ox+=(tx-ox)*ez;oy+=(ty-oy)*ez;
   // bar
-  let p=0;if(press&&G){const v=track(performance.now());
-    if(state==='power'){p=Math.max(0,1-Math.abs(v-green));$('needle').style.left=(v+1)*50+'%'}else fillBar(v);
-    if(G.mp&&R&&state!=='power'&&now-lastAim>70){lastAim=now;R.live({aim:{x:aim.x,y:aim.y}})}
-    if(osc)osc.frequency.value=state==='power'?170+p*520:240+v*200}
+  let p=0;const t=performance.now();
+  if(G&&(state==='aim'||state==='power')&&t>=readyAt)runClock(t);
+  if(G&&state==='aim'&&t>=readyAt){slide(dt);if(G.mp&&R&&t-lastAim>60){lastAim=t;R.live({aim:{x:aim.x,y:aim.y}})}}
+  if(press&&G&&state==='power'){const v=track(performance.now());p=Math.max(0,1-Math.abs(v-green));$('needle').style.left=(v+1)*50+'%';if(osc)osc.frequency.value=170+p*520}
   // the aiming circle
-  zone.visible=!!aim&&aim.on&&(state==='height'||state==='side'||state==='power');if(zone.visible)zone.position.set(aim.x,aim.y,.03);
+  zone.visible=!!aim&&aim.on&&(state==='aim'||state==='power');if(zone.visible)zone.position.set(aim.x,aim.y,.03);
   else if(state==='watch'&&O?.aim&&same()){zone.visible=true;zone.position.lerp(v3.set(O.aim.x,O.aim.y,.03),1-Math.exp(-dt*16))}
   // held dart pulls back with the charge
-  const show3=state==='custom',idle=state==='watch'&&!!G?.mp;held.visible=show3||idle||state==='height'||state==='side'||state==='power';boardSet.forEach(o=>o.visible=!show3);
+  const show3=state==='custom',idle=state==='watch'&&!!G?.mp;held.visible=show3||idle||state==='aim'||state==='power';boardSet.forEach(o=>o.visible=!show3);
   if(show3||idle){ // side on, slowly turning, solid: this is the preview
     see(mineD,1);mineD.position.z=-.78;mineD.body.rotation.z=calm?.4:s*.9;held.position.copy(show3?midP:lowP);held.rotation.set(.16,-Math.PI/2+.35+(calm?0:Math.sin(s*.7)*.22),0)}
   else if(held.visible){see(mineD,.55);mineD.position.z=0;mineD.body.rotation.z=0;const j=calm?0:p*p*.02;held.position.copy(holdP);held.position.z+=p*.55+Math.sin(s*2)*.03;held.position.x+=Math.sin(s*71)*j;held.position.y+=Math.cos(s*83)*j-p*.1;
