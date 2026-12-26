@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Bar Darts">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#2b1408">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{color-scheme:light;--wall:#3b1d0e;--cream:#fff3dc;--ink:#17110d;--red:#f0382b;--sun:#ffc928;--go:#18b45b;--show:"Bowlby One","Arial Black",sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -552,12 +552,14 @@ function tell(){ // share my state
    the guest looks it up, then the two phones talk directly over WebRTC. */
 let closers=[],lastWhy='starting',lock=null;
 const awake=()=>navigator.wakeLock?.request('screen').then(l=>{if(R||state==='score')lock=l;else l.release()}).catch(()=>{}); // a sleeping phone drops the match
+const OFFLINE='You are offline. Starting or joining a match needs internet. Single player and the scorekeeper work without it.';
 async function openRoom(note){
   const m=M,host=m.seat==='host',room=()=>'bar-darts-v2-'+m.code.toLowerCase(),lines=new Map();
   let live=true,peer=null,cur={},again=0,dialing=0,up,down;lastWhy='starting';
+  if(navigator.onLine===false){$(note).textContent=OFFLINE;return false}
   $(note).textContent='Connecting…';
   if(!window.Peer){$(note).textContent='The online part did not load. Check your internet and reload.';return false}
-  const ready=new Promise((a,b)=>{up=a;down=b}),giveUp=setTimeout(()=>down(),45000);
+  const ready=new Promise((a,b)=>{up=a;down=b}),giveUp=setTimeout(()=>down(),25000);
   const merge=()=>{if(live&&M===m)peers([...lines.values()].map(l=>l.state).filter(q=>q.v===1&&q.code===m.code))};
   const say=(c,x)=>{try{if(c.open)c.send(x)}catch(e){}},all=x=>{for(const c of lines.keys())say(c,x)};
   const drop=c=>{if(!lines.delete(c))return;try{c.close()}catch(e){}merge();if(!host)redial(1500)};
@@ -639,6 +641,7 @@ function unlist(){if(listed){listed.on=false;listed.peer?.destroy();listed=null}
 async function scout(){ // guest: knock on every spot, again and again
   show('near');$('rooms').innerHTML='';const note=(t,on)=>{$('nearnote').textContent=t;$('nearnote').className='note'+(on?' look':'')};
   const me=looking={on:true,peer:null,t:0},t0=Date.now(),found=new Map();note('Looking for games on your Wi-Fi…',true);
+  if(navigator.onLine===false)return note(OFFLINE);
   const k=await wifiKey();if(!me.on)return;
   if(!k||!window.Peer)return note('Could not check your Wi-Fi. Go back and use the room code instead.');
   const draw=()=>{for(const[c,g]of found)if(Date.now()-g.t>14000)found.delete(c);
@@ -902,7 +905,7 @@ document.addEventListener('visibilitychange',()=>{if(state==='score'&&!document.
 const route=()=>{const on=location.hash==='#scorekeeper';if(on?state==='menu':state==='score')keeper(on)};
 tap('keep',()=>{location.hash='scorekeeper';route()}); // open at once, without waiting for the hash event
 addEventListener('message',e=>{if(e.data==='scorekeeper-close'&&e.source===$('keeper').firstChild?.contentWindow){history.replaceState(null,'',location.pathname);route()}});
-const mpScreen=()=>{show('mp');$('nick').value=store.nick;$('mperr').textContent=''};
+const mpScreen=()=>{show('mp');$('nick').value=store.nick;$('mperr').textContent=navigator.onLine===false?OFFLINE:''};
 const makeScreen=()=>{nick();drawMake(false)};
 tap('multi',mpScreen);tap('nearby',()=>{nick();scout()});tap('nearback',mpScreen);
 $('rooms').onclick=e=>{const b=e.target.closest('button');if(b){wake();$('code').value=b.dataset.c;guest()}};
@@ -917,6 +920,9 @@ const boot=()=>{
   try{const o=JSON.parse(localStorage.getItem('bar-darts-mp')||'null');if(o&&o.M?.opp&&o.G?.mp&&!o.G.done&&Date.now()-o.t<2e7){M=o.M;G=o.G}}catch(e){}
   menu();if(fromLink()&&!G)mpScreen()};
 fit();boot();route();
+// save the whole game on the phone, so it opens with no internet
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+addEventListener('online',()=>{if($('mperr').textContent===OFFLINE)$('mperr').textContent=''});addEventListener('offline',()=>{if(!$('mp').hidden)$('mperr').textContent=OFFLINE});
 }
 </script>
 </body></html>
