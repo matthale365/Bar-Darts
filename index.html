@@ -16,11 +16,12 @@
 :root{color-scheme:light;--wall:#3b1d0e;--cream:#fff3dc;--ink:#17110d;--red:#f0382b;--sun:#ffc928;--go:#18b45b;--show:"Bowlby One","Arial Black",sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{background:var(--wall);color:var(--ink);font:500 16px/1.4 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html{background:var(--wall) url(icons/wall.jpg) center bottom/cover no-repeat} /* wood behind everything, so no edge of the screen is ever bare */
+body{color:var(--ink);font:500 16px/1.4 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button{font:700 16px/1.2 Figtree,system-ui,sans-serif;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 h1,h2,p{margin:0}[hidden]{display:none!important}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+canvas#c{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;touch-action:none;display:block}
 #hud{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;pointer-events:none;
  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #top,#panel{width:100%;max-width:520px;margin-inline:auto}
@@ -242,10 +243,16 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display
 @keyframes boing{to{transform:rotate(9deg)}}@keyframes raise{to{transform:translateY(-13px) rotate(-7deg)}}@keyframes fizz{to{transform:translateY(-24px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.shout{transition:none}}
 #keeper{position:fixed;inset:0;z-index:9;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);animation:keeper .35s cubic-bezier(.3,.9,.3,1)}
+#keeper{padding-bottom:0} /* the scoreboard runs to the bottom edge and keeps its buttons clear by itself */
+/* Home screen app on iPhone: the page is told a height that is too short, so use the real one */
+html.app,html.app body{height:var(--full)}
+html.app #c,html.app #hud,html.app #keeper{position:absolute;bottom:auto;height:var(--full)}
+#sab{position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom);visibility:hidden}
 #keeper iframe{width:100%;height:100%;border:0;display:block;background:none;color-scheme:light}
 @keyframes keeper{from{transform:translateY(40px);opacity:0}}
 </style>
 <div id="keeper" hidden></div>
+<i id="sab"></i>
 <div id="shout" aria-live="polite"></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
@@ -771,7 +778,11 @@ const ringM=new T.Mesh(new T.RingGeometry(.9,1,48),new T.MeshBasicMaterial({colo
 
 /* camera fitting */
 let W=1,Hh=1,D=12,ox=0,oy=0,tx=0,ty=0,tD=12,first=true;const holdP=new T.Vector3(),midP=new T.Vector3(),lowP=new T.Vector3();
-function fit(){W=innerWidth;Hh=innerHeight;ren.setSize(W,Hh,false);cam.aspect=W/Hh;
+function full(){ // iPhone home screen apps only: an upright phone's app fills the whole screen, whatever the page is told
+  const h=screen.height-innerHeight,on=navigator.standalone===true&&innerWidth===screen.width&&h>=0&&h<140,e=document.documentElement;
+  e.classList.toggle('app',on);if(on)e.style.setProperty('--full',screen.height+'px');
+  $('keeper').firstChild?.contentDocument?.documentElement.style.setProperty('--sab',$('sab').offsetHeight+'px')}
+function fit(){full();W=$('c').clientWidth;Hh=$('c').clientHeight;ren.setSize(W,Hh,false);cam.aspect=W/Hh;
   const f=$('free').getBoundingClientRect(),pp=Math.max(60,Math.min(f.width+16,f.height))/5;
   tD=Hh/(pp*2*Math.tan(17.5*Math.PI/180));tx=W/2-(f.left+f.width/2);ty=Hh/2-(f.top+f.height/2);
   if(first){D=tD;ox=tx;oy=ty;first=false}
@@ -780,7 +791,7 @@ function fit(){W=innerWidth;Hh=innerHeight;ren.setSize(W,Hh,false);cam.aspect=W/
   const far=w=>Hh*1.65/(2*Math.tan(17.5*Math.PI/180)*w),a=Math.min(tD*.8,far(Math.min(f.width*.8,f.height*1.5))),b=Math.min(tD*.8,far(Math.min(f.width*.42,170)));
   midP.set(0,0,tD-a);lowP.set(0,-(f.height/2-34)*2*b*Math.tan(17.5*Math.PI/180)/Hh,tD-b);
 }
-const ro=new ResizeObserver(fit);ro.observe($('free'));addEventListener('resize',fit);
+const ro=new ResizeObserver(fit);ro.observe($('free'));ro.observe($('c'));addEventListener('resize',fit);
 
 /* throw */
 function fly(x,y,cb,look,out){const d=dart(look);scene.add(d);const a=state==='fly'&&!spect?held.position.clone():holdP.clone(),z=Math.hypot(x,y)<RAD.board?-.07:-.45;
@@ -841,7 +852,7 @@ let wallAt=0;
 function keeper(on){
   if(on===(state==='score'))return;
   $('keeper').hidden=!on;$('hud').style.visibility=on?'hidden':'';$('hud').inert=on;$('c').style.pointerEvents=on?'none':'';
-  if(on){if(!$('keeper').firstChild){const f=document.createElement('iframe');f.title='Scorekeeper';f.src='scorekeeper.html';$('keeper').append(f)}state='score';aim=null;wallAt=performance.now();awake()}
+  if(on){if(!$('keeper').firstChild){const f=document.createElement('iframe');f.title='Scorekeeper';f.src='scorekeeper.html';f.onload=full;$('keeper').append(f)}state='score';aim=null;wallAt=performance.now();awake()}
   else{$('keeper').firstChild?.blur();lock?.release().catch(()=>{});lock=null;menu()}}
 document.addEventListener('visibilitychange',()=>{if(state==='score'&&!document.hidden){wallAt=performance.now();awake()}});
 const route=()=>{const on=location.hash==='#scorekeeper';if(on?state==='menu':state==='score')keeper(on)};
