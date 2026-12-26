@@ -148,11 +148,17 @@ canvas#c{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;touch-acti
  <div class="card" id="mp" hidden>
   <h2>Play a friend</h2>
   <label for="nick">Your name<input id="nick" maxlength="10" autocomplete="off" placeholder="Player"></label>
-  <button class="big red" id="create"><span>Create a room</span></button>
+  <div class="pair"><button class="big red" id="create"><span>Create a room<small>Pick the game</small></span></button><button class="big red" id="nearby"><span>Join nearby<small>Same Wi-Fi</small></span></button></div>
   <label for="code">Got a code?</label>
   <div class="two" style="grid-template-columns:1fr auto"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button class="big red" id="join">Join</button></div>
   <p class="note" id="mperr" role="status"></p>
   <button class="big plain" id="mpback" style="justify-content:center;min-height:48px">Back</button>
+ </div>
+ <div class="card" id="near" hidden>
+  <h2>Join nearby</h2>
+  <div id="rooms"></div>
+  <p class="note" id="nearnote" role="status"></p>
+  <button class="big plain" id="nearback" style="justify-content:center;min-height:48px">Back</button>
  </div>
  <div class="card" id="make" hidden>
   <h2 id="mkt">Set up the match</h2>
@@ -215,6 +221,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;touch-acti
 #play.aiming #stick{display:block}#play.aiming #hold,#play.aiming #bar{display:none}#play.aiming #stage{grid-template-columns:minmax(0,1fr) 134px}
 #lcode{color:#3a1c0c}
 #menu .big{min-height:54px}
+#rooms{display:grid;gap:9px}#rooms:empty{display:none}.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}.pair .big{justify-content:center;text-align:center;padding:10px 6px}.pair small,#rooms small{display:block;font-weight:500;font-size:14px;opacity:.9}
+#nearnote.look::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;border-radius:50%;background:#d42a1e;vertical-align:-1px;animation:look 1s ease-in-out infinite alternate}
+@keyframes look{to{transform:scale(.45);opacity:.35}}
 #panel{position:relative}
 #emo{position:absolute;right:6px;top:-56px;width:48px;height:48px;border-radius:50%;padding:0;display:grid;place-items:center;border:4px solid #0000;background:var(--paper,none) padding-box,linear-gradient(#fff6e2,#e2cda2) padding-box,conic-gradient(from 30deg,#f6d98c,#9a6a22,#e9c063,#7d5216,#f6d98c,#a87629,#f6d98c) border-box;box-shadow:0 4px 0 #5c3c10,0 7px 9px #0008;z-index:3;transition:transform .12s,opacity .2s}
 #emo:active{transform:translateY(3px)}#emo:disabled{opacity:.45}
@@ -373,7 +382,7 @@ $('copts').onclick=e=>{const b=e.target.closest('button');if(b){beep(620,.05);we
 /* ---------- game state ---------- */
 let G=null, state='menu', aim=null, press=null, stick=null, dueAt=0, ticked=0, timer=0, readyAt=0, green=0;
 const newGame=(o=store)=>({mode:o.mode,start:o.start,speed:o.speed,score:o.mode==='x301'?o.start:0,turn:[],base:o.mode==='x301'?o.start:0,rounds:[],darts:0,total:0,done:false,end:false});
-const show=id=>{for(const i of['menu','custom','setup','mp','make','lobby','play','over'])$(i).hidden=i!==id;$('title').hidden=id==='play'||id==='over';$('sb').hidden=!$('title').hidden;$('emo').hidden=!(G?.mp&&R&&(id==='play'||id==='over'||id==='make'));shutEmos()};
+const show=id=>{for(const i of['menu','custom','near','setup','mp','make','lobby','play','over'])$(i).hidden=i!==id;$('title').hidden=id==='play'||id==='over';$('sb').hidden=!$('title').hidden;$('emo').hidden=!(G?.mp&&R&&(id==='play'||id==='over'||id==='make'));shutEmos();if(id!=='lobby')unlist();if(id!=='near')endLook()};
 const bestKey=(g=store)=>(g.mode==='x301'?'x'+(g.start||301):g.mode)+'-'+g.speed+'-j';
 
 function menu(){clearTimeout(timer);endPress();letGo();state='menu';drawFlight($('mini'),store.look);aim=null;show('menu');const r=G&&!G.done;$('resume').hidden=!r;$('single').className='big '+(r?'plain':'red');if(r){$('resume').firstChild.textContent=G.mp?'Rejoin match':'Resume game';$('rtag').textContent=G.mp?M.code:(G.mode==='x301'?G.start||301:MODES[G.mode].n)+', '+G.score}}
@@ -607,6 +616,41 @@ $('emo').onclick=()=>{wake();const o=$('emos').hidden;$('emos').hidden=!o;$('emo
 $('emos').onclick=e=>{const b=e.target.closest('button');if(!b)return;shutEmos();if(!R)return;const i=+b.dataset.i;shout(i,true);R.live({emo:{i,n:Date.now()}});$('emo').disabled=true;setTimeout(()=>$('emo').disabled=false,1800)}; // a short breather between reactions
 addEventListener('pointerdown',e=>{if(!$('emos').hidden&&!e.target.closest?.('#emos,#emo'))shutEmos()});
 
+/* ---------- join nearby ----------
+   Phones on one Wi-Fi share a public address. Its hash names a few fixed spots on the matchmaking server:
+   a waiting host sits in the first free spot, and a friend on the same Wi-Fi knocks on each to see who is there. */
+const SPOTS=4;let wifi=null,listed=null,looking=null;
+function wifiKey(){return wifi??=(async()=>{
+  const ip=await new Promise(done=>{let pc;const t=setTimeout(()=>end(null),7000),end=v=>{clearTimeout(t);try{pc?.close()}catch(e){}done(v)};
+    try{pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]});pc.createDataChannel('x');
+      pc.onicecandidate=e=>{const c=(e.candidate?.candidate||'').split(' ');if(c[7]==='srflx'&&/^\d+(\.\d+){3}$/.test(c[4]))end(c[4])};
+      pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>end(null))}catch(e){end(null)}});
+  if(!ip||!crypto.subtle){wifi=null;return null}
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bar-darts '+ip));return[...new Uint8Array(h)].slice(0,10).map(b=>b.toString(16).padStart(2,'0')).join('')})()}
+const spot=(k,i)=>`bar-darts-near-${k}-${i}`;
+async function list(){ // host: be findable while waiting
+  unlist();const me=listed={peer:null,on:true},m=M,k=await wifiKey();if(!me.on||!k||!window.Peer)return;
+  const sit=i=>{if(!me.on)return;const p=me.peer=new Peer(spot(k,i),NET);
+    p.on('connection',c=>{c.on('open',()=>{try{c.send({v:1,code:m.code,name:m.name,start:m.cfg.start,speed:m.cfg.speed})}catch(e){}setTimeout(()=>c.close(),4000)})});
+    p.on('disconnected',()=>setTimeout(()=>{if(me.on&&p===me.peer&&!p.destroyed&&p.disconnected)try{p.reconnect()}catch(e){}},2000));
+    p.on('error',e=>{if(!me.on||p!==me.peer||p.open)return;p.destroy();setTimeout(()=>sit(e.type==='unavailable-id'?(i+1)%SPOTS:i),e.type==='unavailable-id'?200:3000)})};
+  sit(0)}
+function unlist(){if(listed){listed.on=false;listed.peer?.destroy();listed=null}}
+async function scout(){ // guest: knock on every spot, again and again
+  show('near');$('rooms').innerHTML='';const note=(t,on)=>{$('nearnote').textContent=t;$('nearnote').className='note'+(on?' look':'')};
+  const me=looking={on:true,peer:null,t:0},t0=Date.now(),found=new Map();note('Looking for games on your Wi-Fi…',true);
+  const k=await wifiKey();if(!me.on)return;
+  if(!k||!window.Peer)return note('Could not check your Wi-Fi. Go back and use the room code instead.');
+  const draw=()=>{for(const[c,g]of found)if(Date.now()-g.t>14000)found.delete(c);
+    const h=[...found.values()].map(g=>`<button class="big red" data-c="${g.code}"><span>${esc(g.name)}'s game<small>${g.start}, ${SPEEDS[g.speed].n}</small></span><span>Join</span></button>`).join('');if($('rooms').dataset.h!==h||!$('rooms').firstChild){$('rooms').dataset.h=h;$('rooms').innerHTML=h}
+    note(found.size?'Tap a game to join':Date.now()-t0<12000?'Looking for games on your Wi-Fi…':'Nothing yet. Your friend needs to tap Create a room, and you both need to be on the same Wi-Fi.',!found.size)};
+  const knock=()=>{if(!me.on||!me.peer?.open)return;draw();
+    for(let i=0;i<SPOTS;i++){const c=me.peer.connect(spot(k,i),{reliable:true,serialization:'json'});if(!c)continue;const bye=setTimeout(()=>c.close(),5500);
+      c.on('data',d=>{if(!me.on||d?.v!==1||!/^[A-Z]{4}$/.test(d.code))return;const g=clean({name:d.name,cfg:{start:d.start,speed:d.speed}});if(!found.size)beep(784,.12);found.set(d.code,{code:d.code,name:g.name,start:g.cfg.start,speed:g.cfg.speed,t:Date.now()});clearTimeout(bye);c.close();draw()});c.on('error',()=>{})}};
+  const open=()=>{if(!me.on)return;const p=me.peer=new Peer(NET);p.on('open',knock);p.on('error',e=>{if(!me.on||p!==me.peer||e.type==='peer-unavailable'||p.open)return;p.destroy();setTimeout(open,2500)})};
+  open();me.t=setInterval(()=>{if(me.peer&&!me.peer.destroyed&&me.peer.disconnected)try{me.peer.reconnect()}catch(e){}draw();knock()},6000)}
+function endLook(){if(looking){looking.on=false;clearInterval(looking.t);looking.peer?.destroy();looking=null}}
+
 function fail(t){state='menu';show('mp');$('mperr').textContent=t}
 const iStart=()=>(M.leg%2===1)===(M.seat==='host'); // players swap who throws first each match
 const same=()=>O&&O.leg===M.leg;
@@ -655,11 +699,11 @@ function rematch(){if(M.seat!=='host'){M.ready=M.leg;tell();return sync()}store.
 function startRematch(){M.cfg={mode:'x301',start:store.start,speed:store.speed};M.leg=Math.max(M.leg+1,O?.leg||0);G={...newGame(M.cfg),mp:true};clearDarts();state='watch';tell();play()}
 let again=false; // is the setup screen for a rematch?
 function drawMake(re){again=re;const redo=()=>drawMake(re);show('make');$('mkt').textContent=re?'Pick the next match':'Set up the match';$('open').textContent=re?'Start match':'Create room';segs('starts2',STARTS,'start',redo);segs('speeds2',SPEEDS,'speed',redo);if(re)sync();else $('mkerr').textContent=''}
-function lobby(t,n){state='lobby';show('lobby');$('lt').textContent=t;$('lcode').textContent=M.code;$('lnote').textContent=n;$('copy').hidden=M.seat!=='host'}
+function lobby(t,n){state='lobby';show('lobby');$('lt').textContent=t;$('lcode').textContent=M.code;$('lnote').textContent=n;$('copy').hidden=M.seat!=='host';if(M.seat==='host')list()}
 const nick=()=>{store.nick=$('nick').value.trim().slice(0,10);save();return store.nick||'Player'};
 async function host(){G=null;closeRoom();M={code:id(4),seat:'host',pid:id(10),opp:null,name:nick(),cfg:{mode:'x301',start:store.start,speed:store.speed},leg:1,wins:0};
   $('open').disabled=true;const ok=await openRoom('mkerr');$('open').disabled=false;
-  if(ok&&!M?.opp)lobby('Your room code',`Waiting for your friend. ${store.start}, ${SPEEDS[store.speed].n}.`)}
+  if(ok&&!M?.opp)lobby('Your room code',`${store.start}, ${SPEEDS[store.speed].n}. On the same Wi-Fi? Your friend can tap Join nearby.`)}
 async function guest(){const c=$('code').value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==4)return fail('A room code is four letters.');
   if(G?.mp&&M?.code===c&&M.opp&&M.seat==='guest')return rejoin();
   if(!store.gp){store.gp=id(10);save()} // same player on every retry
@@ -860,7 +904,9 @@ tap('keep',()=>{location.hash='scorekeeper';route()}); // open at once, without 
 addEventListener('message',e=>{if(e.data==='scorekeeper-close'&&e.source===$('keeper').firstChild?.contentWindow){history.replaceState(null,'',location.pathname);route()}});
 const mpScreen=()=>{show('mp');$('nick').value=store.nick;$('mperr').textContent=''};
 const makeScreen=()=>{nick();drawMake(false)};
-tap('multi',mpScreen);tap('mpback',()=>{if(!G?.mp){closeRoom();M=null}menu()});tap('create',makeScreen);tap('mkback',()=>{if(again){show('over');return sync()}if(!G){closeRoom();M=null}mpScreen()});tap('open',()=>again?startRematch():host());tap('join',guest);tap('copy',invite);
+tap('multi',mpScreen);tap('nearby',()=>{nick();scout()});tap('nearback',mpScreen);
+$('rooms').onclick=e=>{const b=e.target.closest('button');if(b){wake();$('code').value=b.dataset.c;guest()}};
+tap('mpback',()=>{if(!G?.mp){closeRoom();M=null}menu()});tap('create',makeScreen);tap('mkback',()=>{if(again){show('over');return sync()}if(!G){closeRoom();M=null}mpScreen()});tap('open',()=>again?startRematch():host());tap('join',guest);tap('copy',invite);
 tap('lback',()=>{closeRoom();M=null;menu()});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')guest()});
 tap('home',()=>{if(flying||state==='land'||state==='fly')return;held.visible=false;if(G.mp)leaveMatch();else menu()});

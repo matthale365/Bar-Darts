@@ -5,7 +5,7 @@ A 3D darts game played with timing. Steer the circle with a joystick (it slides 
 **Play:** https://matthale365.github.io/Bar-Darts/
 
 - Single player: countdown from 101 to 501, or an eight-round high score game
-- Multiplayer: create a room, send the code, and play phone to phone. No accounts needed
+- Multiplayer: create a room, then a friend on the same Wi-Fi taps Join nearby, or types the code from anywhere. Phones connect to each other. No accounts needed
 - Scorekeeper for playing on a real dartboard: tap the board or pick numbers, with undo and finish hints
 - Customize your dart's tip, shaft and fletching
 
