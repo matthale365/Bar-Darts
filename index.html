@@ -579,7 +579,7 @@ async function openRoom(note){
       if(e.type==='browser-incompatible'){lastWhy=e.type;return down()}
       if(e.type==='unavailable-id'){lastWhy='code in use';if(!m.opp&&!R)m.code=id(4)} // brand new room: pick another code. Rejoining: wait for the old one to clear
       else if(e.type!=='webrtc')lastWhy='matchmaking '+e.type;
-      if(p.destroyed||!p.open)setTimeout(()=>{if(live&&p===peer&&!p.open){if(!p.destroyed)p.destroy();start()}},2500)})};
+      if(p.destroyed||!p.open)setTimeout(()=>{if(live&&p===peer&&!p.open&&(p.destroyed||!lines.size)){/* never restart while the phones are still linked: the match does not need the server */if(!p.destroyed)p.destroy();start()}},2500)})};
   const beat=setInterval(()=>{if(!live)return;const now=Date.now();cur.at=now;all({at:now});for(const[c,l]of lines)if(now-l.t>12000)drop(c)},2500);
   const wake=()=>{if(document.visibilityState!=='visible'||!live)return;awake();if(peer&&!peer.destroyed&&peer.disconnected)try{peer.reconnect()}catch(e){}if(!host&&!lines.size)redial(300)};
   const bye=()=>peer?.destroy();
